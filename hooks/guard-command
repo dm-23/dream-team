@@ -24,7 +24,17 @@
 # knowledge file is the permission. The match is literal, never a prefix.
 #
 # The command is scanned as text, substitutions included, so a quoted literal
-# such as echo pkill is refused too, with a readable reason.
+# such as echo pkill is refused too, with a readable reason. A backslash at a
+# line end is removed with its line break first, as the shell does. A command
+# that continues too many lines holding a # or a carriage return to scan in
+# time is refused as too long to check.
+#
+# What it does not see, by design: it is a text scan, not a shell parser. A
+# command name built at run time (a variable, eval, an encoded string, a word
+# split by quotes), a script written to a file and run, a second shell that
+# joins lines the first one kept apart (bash -c with doubled backslashes), and
+# a payload that spells characters as \uXXXX are outside it. It stops the
+# plain mistakes of an agent, and is no sandbox.
 #
 # Exit 0 with no output = allowed. The hook must never break a session, so
 # every failure path is silent.
@@ -62,6 +72,71 @@ cmd="${cmd//\\r/$'\r'}"
 cmd="${cmd//\\\//\/}"
 cmd="${cmd//$'\001'/\\}"
 
+# A line continuation is no character at all: the shell joins the two lines
+# before it reads the command, so the scan joins them too. Without this, one
+# command split by a backslash at a line end (rm, then -rf ~/* on the next
+# line) reaches the line-by-line scan as two harmless halves. The TOOLCHAIN.md
+# exemption below still compares the command as typed.
+#
+# What is scanned is the command's logical lines:
+# - An odd run of backslashes at a line end is a continuation (its last
+#   backslash and the break go); an even run is literal backslashes and the
+#   break is real.
+# - Carriage returns are dropped first. Git Bash on Windows deletes every CR
+#   before it parses, inside a word and between a backslash and the line feed,
+#   so pk<CR>ill and a backslash-CR-LF continuation both run there.
+# - The guard does not parse the shell, so it cannot tell where a continuation
+#   does not count. A backslash that ends a comment joins nothing, and a shell
+#   that keeps CR does not join across one. So after a line that holds a # or
+#   a CR the next line is also read as the start of its own logical line: a
+#   command that really starts there is seen whole, whatever stood before it.
+# A line that only continues a command starts nothing, so a hit on the first
+# half of a command cannot miss an exception that stands on its second half
+# (git restore, then --staged on the next line). Each run of continued lines
+# is walked once; a command that starts again inside it is the run's text from
+# that line on, cut from the pieces already collected. Those tails grow with
+# the square of the run's length, so their total has a budget: a command past
+# it is refused as too long to check, never scanned in part.
+lines=()
+while IFS= read -r line || [ -n "$line" ]; do
+  lines+=("$line")
+done <<< "$cmd"
+TAILS_MAX=4000000  # what restarted tails may cost: 1 per character, 16 per piece
+tails=0
+logical=()
+n=${#lines[@]}
+i=0
+while [ "$i" -lt "$n" ]; do
+  pieces=()        # line i and every line a continuation joins to it
+  restarts=()      # pieces where a command can start again
+  j=$i
+  while :; do
+    raw_line="${lines[$j]}"
+    line="${raw_line//$'\r'/}"
+    tail_bs="${line##*[!\\]}"
+    if [ $((j + 1)) -lt "$n" ] && [ $(( ${#tail_bs} % 2 )) -eq 1 ]; then
+      pieces+=("${line%\\}")
+      case "$raw_line" in *'#'*|*$'\r'*) restarts+=("$((j + 1 - i))") ;; esac
+      j=$((j + 1))
+    else
+      pieces+=("$line")
+      break
+    fi
+  done
+  printf -v joined '%s' "${pieces[@]}"
+  logical+=("$joined")
+  k=0
+  while [ "$k" -lt "${#restarts[@]}" ]; do
+    printf -v joined '%s' "${pieces[@]:${restarts[$k]}}"
+    tails=$((tails + ${#joined} + 16 * (${#pieces[@]} - ${restarts[$k]})))
+    [ "$tails" -le "$TAILS_MAX" ] || break 2
+    logical+=("$joined")
+    k=$((k + 1))
+  done
+  i=$((j + 1))
+done
+printf -v scan '%s\n' "${logical[@]}"
+
 escape_for_json() {
   local s="$1"
   s="${s//\\/\\\\}"
@@ -73,16 +148,19 @@ escape_for_json() {
 }
 
 # Building blocks. A simple command ends at ; & | or a line break.
-S='(^|[;&|(`[:space:]])'        # start of a word that names a command
-E='([[:space:];&|)`]|$)'        # end of a word
+# A quote counts as a word boundary: sh -c "pkill -f node" runs the command,
+# and the guard does not look inside quotes any other way. A redirection ends
+# a word too (git push -f>/dev/null).
+S='(^|[;&|(`"'"'"'[:space:]])'  # start of a word that names a command
+E='([[:space:];&|)`<>"'"'"']|$)'  # end of a word
 A='[^;&|]*'                     # the rest of one simple command
 Q="[\"']?"                      # an optional quote around a target
 RMF='(-[[:alpha:]]*[rR][[:alpha:]]*|--recursive)'
-RMT="(${Q}[^[:space:];&|]*[*?][^[:space:];&|]*|${Q}(/|~|\\\$HOME|\\\$\\{HOME\\}|\\.|\\.\\.)/?${Q}|${Q}\\.\\./[^[:space:];&|]*|${Q}(/|~/|\\\$HOME/|\\\$\\{HOME\\}/)[^/[:space:];&|]+/?${Q})"
+RMT="(${Q}[^[:space:];&|<>]*[*?][^[:space:];&|<>]*|${Q}(/|~|\\\$HOME|\\\$\\{HOME\\}|\\.|\\.\\.)/?${Q}|${Q}\\.\\./[^[:space:];&|<>]*|${Q}(/|~/|\\\$HOME/|\\\$\\{HOME\\}/)[^/[:space:];&|<>]+/?${Q})"
 
 # One pattern per line, in the spec's order: name, regex, reason.
 KSIG='(-[sn][[:space:]]+[[:alnum:]]+|--signal(=|[[:space:]]+)[[:alnum:]]+|-[[:alnum:]]+|--)'   # a signal option, or -- before the target
-KILL_RE="${S}(pkill|killall)${E}|${S}kill[[:space:]]${A}(\\\$\\(|\`)[[:space:]]*pgrep|${S}xargs([[:space:]]${A})?[[:space:]]kill${E}|${S}kill([[:space:]]+${KSIG})*[[:space:]]+(-1|0)[[:space:]]*([;&|)\`]|\$)"
+KILL_RE="${S}(pkill|killall)${E}|${S}kill[[:space:]]${A}(\\\$\\(|\`)[[:space:]]*pgrep|${S}xargs([[:space:]]${A})?[[:space:]]kill${E}|${S}kill([[:space:]]+${KSIG})*[[:space:]]+(-1|0)([[:space:]]*([;&|)\`<>#\"']|\$)|[[:space:]]+[0-9]+[<>])"
 KILL_WHY="Dream Team guard: killing processes by name or pattern (pkill, killall, kill \$(pgrep ...), xargs kill, kill -1, kill 0) can reach the developer's own processes. Kill the exact process ID your own command started, or ask the developer to stop the process."
 
 RM_RE="${S}rm([[:space:]]${A})?[[:space:]]${RMF}[[:space:]](${A}[[:space:]])?${RMT}${E}|${S}rm([[:space:]]${A})?[[:space:]]${RMT}[[:space:]](${A}[[:space:]])?${RMF}${E}"
@@ -95,16 +173,20 @@ CLEAN_RE="${S}git([[:space:]]${A})?[[:space:]]clean([[:space:]]${A})?[[:space:]]
 CLEAN_WHY="Dream Team guard: git clean -f deletes untracked files, which may be other work in the checkout. Delete the exact files your own commands created instead, or ask the developer to clean."
 
 DISCARD_RE="${S}git([[:space:]]${A})?[[:space:]](reset([[:space:]]${A})?[[:space:]]--hard|checkout([[:space:]]${A})?[[:space:]]--[[:space:]]+[^[:space:];&|]|checkout([[:space:]]${A})?[[:space:]]+${Q}\\.{1,2}(/[^[:space:];&|]*)?${Q}${E}|restore${E}${A})"
-DISCARD_UNLESS='restore[[:space:]]([^;&|]*[[:space:]])?(--staged|-S)([[:space:]]|$)'
+# The exception ends at a space, a redirection or the line end, as E does;
+# a quote counts only when one of those follows it (bash -c "... --staged"),
+# since -S'W' is the word -SW and discards.
+DISCARD_UNLESS='restore[[:space:]]([^;&|]*[[:space:]])?(--staged|-S)["'"'"']*([[:space:]<>]|$)'
 WORKTREE_RE="${S}git([[:space:]]${A})?[[:space:]]restore([[:space:]]${A})?[[:space:]](--worktree|-[[:alpha:]]*W[[:alpha:]]*)${E}"
 DISCARD_WHY="Dream Team guard: git reset --hard, git checkout -- <path>, git checkout . and git restore <path> discard uncommitted work. Leave the working tree as it is: change files with edits, set work aside with git stash, or ask the developer to discard it."
 
 reason=""
+[ "$tails" -le "$TAILS_MAX" ] || reason="Dream Team guard: this command continues too many lines that hold a # or a carriage return to be checked in time. Split it into shorter commands, or ask the developer to run it."
 # deny_if REASON REGEX [UNLESS]: a hit whose matched text also matches UNLESS does not count.
 deny_if() {
   [ -z "$reason" ] || return 0
   local hits
-  hits="$(printf '%s\n' "$cmd" | grep -oE -- "$2" 2>/dev/null)" || return 0
+  hits="$(printf '%s\n' "$scan" | grep -oE -- "$2" 2>/dev/null)" || return 0
   if [ -n "${3:-}" ]; then
     hits="$(printf '%s\n' "$hits" | grep -vE -- "$3" 2>/dev/null)" || return 0
   fi

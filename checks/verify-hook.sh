@@ -246,9 +246,9 @@ run_deployed scaffold-no-knowledge "$p" '"/team fix it"'
 case "$OUT" in *TEAM-KNOWLEDGE-SCAFFOLD*) fail scaffold-no-knowledge "scaffold block without a knowledge dir: $OUT" ;; esac
 
 # 13. the guard: PreToolUse on Bash, silent outside a run
-json_string() { # raw text -> a JSON string literal
+json_string() { # raw text -> a JSON string literal, CR escaped as \r the way a host sends it
   local s="$1"
-  s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\t'/\\t}"
+  s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; s="${s//$'\n'/\\n}"; s="${s//$'\t'/\\t}"; s="${s//$'\r'/\\r}"
   printf '"%s"' "$s"
 }
 guard() { # CASE PROJECT COMMAND -> sets OUT and RC; COMMAND is raw text, encoded here
@@ -316,6 +316,121 @@ expect_deny guard-restore-staged-w "$p" 'git restore -W --staged src/a.cs' 'unco
 expect_deny guard-chained "$p" 'cd src && git push --force' 'force push'
 expect_deny guard-newline "$p" 'echo start
 rm -rf ./out/*' 'recursive rm'
+# a line continuation joins two lines into one command: the scan joins them too
+expect_deny guard-continued-rm-flag "$p" 'rm \
+-rf ./out/*' 'recursive rm'
+expect_deny guard-continued-rm-target "$p" 'rm -rf \
+./out/*' 'recursive rm'
+expect_deny guard-continued-push "$p" 'git push \
+--force origin x' 'force push'
+expect_deny guard-continued-subcommand "$p" 'git \
+clean -fd' 'git clean'
+expect_deny guard-continued-reset "$p" 'git reset \
+--hard HEAD~1' 'uncommitted work'
+expect_deny guard-continued-mid-word "$p" 'pk\
+ill -f node' 'by name or pattern'
+expect_deny guard-continued-after-chain "$p" 'cd src && \
+git push --force' 'force push'
+# two backslashes before the line break are one literal backslash: the next line is its own command
+expect_deny guard-escaped-backslash-pkill "$p" 'printf "%s" \\
+pkill -f node' 'by name or pattern'
+expect_deny guard-escaped-backslash-rm "$p" 'echo a \\
+rm -rf ./out/*' 'recursive rm'
+# both forms in one command: a real break after two backslashes, then a continuation inside the name
+expect_deny guard-escaped-then-continued "$p" 'printf "%s" \\
+pk\
+ill -f node' 'by name or pattern'
+expect_deny guard-three-backslashes-continue "$p" 'echo a \\\
+; rm -rf ./out/*' 'recursive rm'
+# a backslash that ends a comment joins nothing: the next line starts its own command
+expect_deny guard-comment-backslash "$p" '# prefix\
+pk\
+ill -f node' 'by name or pattern'
+expect_deny guard-comment-backslash-rm "$p" 'echo ok # note \
+rm -rf ./out/*' 'recursive rm'
+expect_deny guard-continued-three-lines "$p" 'git \
+push \
+--force origin x' 'force push'
+# Git Bash on Windows drops every carriage return before it parses
+expect_deny guard-cr-continued "$p" 'pk\'$'\r''
+ill -f node' 'by name or pattern'
+expect_deny guard-cr-continued-push "$p" 'git push \'$'\r''
+--force origin x' 'force push'
+expect_deny guard-cr-mid-word "$p" 'pk'$'\r''ill -f node' 'by name or pattern'
+expect_deny guard-cr-mid-flag "$p" 'git reset --ha'$'\r''rd' 'uncommitted work'
+# a shell that keeps the CR does not join there: the next line is its own command
+expect_deny guard-cr-kept "$p" 'echo a\'$'\r''
+pkill x' 'by name or pattern'
+expect_silence guard-allowed-cr-continued "$p" 'git push \'$'\r''
+origin feature'$'\r'
+# a redirection or a comment ends the word
+expect_deny guard-kill-redirect "$p" 'kill -9 -1 2>/dev/null' 'by name or pattern'
+# digits glued to the target belong to it: process group 10, not -1 then 0>
+expect_silence guard-allowed-kill-group-glued-redirect "$p" 'kill -9 -10>/dev/null'
+expect_deny guard-kill-comment "$p" 'kill 0 # all of them' 'by name or pattern'
+expect_deny guard-push-glued-redirect "$p" 'git push -f>/dev/null' 'force push'
+expect_deny guard-rm-glued-redirect "$p" 'rm -rf ~>/dev/null' 'recursive rm'
+expect_deny guard-clean-glued-redirect "$p" 'git clean -fd>/dev/null' 'git clean'
+# a quote is a word boundary: the inner shell runs what stands inside it
+expect_deny guard-quoted-inner-shell "$p" 'bash -c "pkill -f node"' 'by name or pattern'
+expect_deny guard-quoted-inner-push "$p" "sh -c 'cd x; git push --force'" 'force push'
+expect_deny guard-quoted-inner-kill "$p" 'bash -c "sleep 1; kill -9 -1"' 'by name or pattern'
+# the exception on the second half of a continued command still applies
+expect_silence guard-allowed-continued-staged "$p" 'git restore \
+  --staged src/a.cs'
+expect_silence guard-allowed-continued-deep-rm "$p" 'rm -rf \
+./build/out'
+expect_silence guard-allowed-kill-pid-redirect "$p" 'kill 12345 2>/dev/null'
+expect_silence guard-allowed-quoted-message "$p" 'git commit -m "push the fix"'
+# the exception ends at a quote as the word it guards does
+expect_silence guard-allowed-quoted-staged "$p" 'bash -c "git restore src/a.cs --staged"'
+# but a quote glued to more letters is one word: -S'W' is -SW, staged and worktree
+expect_deny guard-restore-staged-quoted-w "$p" "git restore -S'W' src/a.cs" 'discard uncommitted work'
+expect_deny guard-restore-staged-dquoted-w "$p" 'git restore -S"W" src/a.cs' 'discard uncommitted work'
+# a long command stays inside the hook's time limit: on a chain four times
+# longer the guard may take at most GROWTH_MAX times as long. Both runs share
+# the machine, so a slow or loaded runner moves both; a scan that walks the
+# chain again from every line grows sixteen times or more.
+GROWTH_MAX=6
+chain() { # COUNT LINE -> COUNT copies of LINE, each on its own line, then x; pkill -f node
+  local k s=""
+  for ((k = 0; k < $1; k++)); do s+="$2"$'\n'; done
+  printf '%sx; pkill -f node' "$s"
+}
+timed() { # COMMAND... -> runs it in this shell; US = its wall time in microseconds
+  local t0="${EPOCHREALTIME/[.,]/}"
+  "$@"
+  US=$(( ${EPOCHREALTIME/[.,]/} - t0 ))
+}
+expect_bounded() { # CASE PROJECT LINE COUNT: denied on COUNT and on 4*COUNT lines, the longer within GROWTH_MAX times the time
+  local short long a b
+  short="$(chain "$4" "$3")"; long="$(chain $(( $4 * 4 )) "$3")"
+  if [ -z "${EPOCHREALTIME:-}" ]; then
+    expect_deny "$1" "$2" "$long" 'by name or pattern'
+    echo "skip [$1] growth not measured: this bash has no EPOCHREALTIME"; return
+  fi
+  timed expect_deny "$1" "$2" "$short" 'by name or pattern'; a=$US
+  timed expect_deny "$1" "$2" "$long" 'by name or pattern'; b=$US
+  if [ "$b" -gt $(( a * GROWTH_MAX )) ]; then # once more: a load spike hits one run, rarely both
+    timed guard "$1" "$2" "$short"; [ "$US" -lt "$a" ] && a=$US
+    timed guard "$1" "$2" "$long"; [ "$US" -lt "$b" ] && b=$US
+  fi
+  [ "$b" -le $(( a * GROWTH_MAX )) ] \
+    || fail "$1" "$(( $4 * 4 )) lines took $(( b / 1000 )) ms, $4 lines $(( a / 1000 )) ms: more than $GROWTH_MAX times"
+}
+expect_bounded guard-long-chain "$p" 'echo \' 375
+# a line with a comment or a CR starts a command of its own: still bounded
+expect_bounded guard-long-comment-chain "$p" 'echo a # x \' 100
+expect_bounded guard-long-cr-chain "$p" 'echo \'$'\r' 100
+# past the budget for such chains the guard refuses rather than scan in part,
+# though the command ends harmlessly: only the budget can deny these
+too_long=""; for ((n = 0; n < 800; n++)); do too_long+='echo a # x \'$'\n'; done
+expect_deny guard-too-long-comment-chain "$p" "${too_long}echo done" 'too many lines'
+too_long=""; for ((n = 0; n < 1000; n++)); do too_long+='echo \'$'\r\n'; done
+expect_deny guard-too-long-cr-chain "$p" "${too_long}echo done" 'too many lines'
+expect_silence guard-allowed-continued "$p" 'git push \
+origin feature'
+expect_silence guard-allowed-backslash-n "$p" 'printf "a\nb" > ./out.txt'
 expect_deny guard-quoted "$p" 'rm -rf "./out/"*' 'recursive rm'
 n="$(printf '%s' "$OUT" | tr -cd '"' | wc -c)"
 [ $((n % 2)) -eq 0 ] || fail guard-quoted "odd number of double quotes in output"
