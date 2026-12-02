@@ -61,6 +61,37 @@ run open "$p" '"hello"'
 case "$OUT" in *'"hookEventName": "UserPromptSubmit"'*) ;; *) fail open "no hookEventName: $OUT" ;; esac
 case "$OUT" in *TEAM-MODE-ACTIVE*bug_fix_x_2026-10-08*"3 Design"*) ;; *) fail open "no active block: $OUT" ;; esac
 case "$OUT" in *TEAM-MODE-STALE*|*TEAM-LEGACY-STATE*) fail open "unexpected block: $OUT" ;; esac
+# The block names the workflow's own file, so a summarised session reads it again.
+case "$OUT" in *"skills/team/references/bug_fix.md"*) ;; *) fail open-workflow-file "the workflow's file is not named: $OUT" ;; esac
+# So is SKILL.md: a skill loaded before a summary has no text left after it.
+case "$OUT" in *"begins with a summary"*"skills/team/SKILL.md in full first"*) ;; *) fail open-skill-file "SKILL.md is not named: $OUT" ;; esac
+printf 'context_id=bug_fix_x_2026-10-08\nworkflow=No Such Workflow\nphase=1\n' > "$p/.dream-team-tracking/.team-mode"
+run open-unknown-workflow "$p" '"hello"'
+case "$OUT" in *TEAM-MODE-ACTIVE*) ;; *) fail open-unknown-workflow "no active block: $OUT" ;; esac
+case "$OUT" in *"skills/team/references/no_such_workflow.md"*|*"The steps of this workflow"*) fail open-unknown-workflow "a file that does not exist is named: $OUT" ;; esac
+# SKILL.md exists whatever the marker's workflow line says: it is still named.
+case "$OUT" in *"skills/team/SKILL.md in full first"*) ;; *) fail open-unknown-workflow-rereads "SKILL.md is not named: $OUT" ;; esac
+# A workflow line that is not one of the eight names reaches no path.
+for wf in 'Bug Fix ' 'Bug-Fix' '../references/bug_fix' 'bug_fix\..\quick_fix' 'Closing'; do
+  printf 'context_id=bug_fix_x_2026-10-08\nworkflow=%s\nphase=1\n' "$wf" > "$p/.dream-team-tracking/.team-mode"
+  run open-odd-workflow "$p" '"hello"'
+  case "$OUT" in *"The steps of this workflow"*) fail open-odd-workflow "a workflow file is named for '$wf': $OUT" ;; esac
+  case "$OUT" in *"skills/team/SKILL.md in full first"*) ;; *) fail open-odd-workflow "SKILL.md is not named for '$wf': $OUT" ;; esac
+done
+# Each name of the marker's workflow list in skills/team/SKILL.md maps to its
+# file, so a new workflow fails here until the hook's own list knows its key.
+wf_names="$(sed -n 's/^workflow={\(.*\)}.*/\1/p' "$ROOT/skills/team/SKILL.md" \
+  | tr '|' '\n' | sed 's/^ *//; s/ *$//' | grep -v '^$')"
+[ -n "$wf_names" ] || fail open-workflow-map "could not read the workflow list of the marker in skills/team/SKILL.md"
+while IFS= read -r wf; do
+  [ -n "$wf" ] || continue
+  key="$(printf '%s' "$wf" | tr 'A-Z ' 'a-z_')"
+  printf 'context_id=bug_fix_x_2026-10-08\nworkflow=%s\nphase=1\n' "$wf" > "$p/.dream-team-tracking/.team-mode"
+  run open-workflow-map "$p" '"hello"'
+  case "$OUT" in *"skills/team/references/${key}.md"*) ;; *) fail open-workflow-map "no file named for '$wf': $OUT" ;; esac
+  case "$OUT" in *"full text of the team skill is not in your context"*) ;; *) fail open-workflow-map "item 1 lost its wording: $OUT" ;; esac
+done <<< "$wf_names"
+marker "$p" bug_fix_x_2026-10-08 "3 Design"
 
 # 3. slash prompt is never captured
 run slash "$p" '"/team status"'
@@ -78,6 +109,11 @@ run done "$p" '"hello"'
 case "$OUT" in *TEAM-MODE-ACTIVE*|*TEAM-MODE-STALE*) fail done "closed run reported active or stale: $OUT" ;; esac
 case "$OUT" in *TEAM-MODE-CLOSED*bug_fix_y_2026-10-08*'result unknown'*'0 Verify by hand'*'references/follow-up.md'*) ;; *) fail done "no closed block: $OUT" ;; esac
 case "$OUT" in *'rm -f .dream-team-tracking/.team-mode'*) fail done "closed block tells to delete the marker: $OUT" ;; esac
+# The closed block names SKILL.md after a summary too, inside item 1 and before item 2.
+case "$OUT" in *TEAM-MODE-CLOSED*"1. If the full text of the team skill is not in your context"*) ;; *) fail closed-skill-wording "item 1 lost its wording: $OUT" ;; esac
+case "$OUT" in *TEAM-MODE-CLOSED*"begins with a summary"*"skills/team/SKILL.md in full first"*"2. Read .dream-team-tracking/"*) ;; *) fail closed-skill-file "SKILL.md is not named in item 1: $OUT" ;; esac
+# A closed run has no next step: no workflow file, though the marker's workflow is a valid name.
+case "$OUT" in *"The steps of this workflow"*|*"skills/team/references/bug_fix.md"*) fail closed-no-workflow-file "a workflow file is named in the closed block: $OUT" ;; esac
 run closed-slash "$p" '"/team status"'
 [ -z "$OUT" ] || fail closed-slash "expected silence: $OUT"
 
@@ -97,6 +133,8 @@ p="$(project closed-fields)"; closed_marker "$p" bug_fix_c_2026-10-30 "COMMITTED
 status "$p" bug_fix_c_2026-10-30 "[DONE] 2026-10-30 — COMMITTED abc1234: fixed"
 run closed-fields "$p" '"still broken on prod"'
 case "$OUT" in *'Run bug_fix_c_2026-10-30 closed 2026-10-30 with result COMMITTED abc1234; 3 Verify by hand lines open; parent bug_fix_p_2026-10-20.'*) ;; *) fail closed-fields "closed sentence wrong: $OUT" ;; esac
+case "$OUT" in *"full text of the team skill is not in your context"*"skills/team/SKILL.md in full first"*) ;; *) fail closed-fields-skill-file "SKILL.md is not named: $OUT" ;; esac
+case "$OUT" in *"The steps of this workflow"*) fail closed-fields-skill-file "a workflow file is named in the closed block: $OUT" ;; esac
 p="$(project closed-noparent)"; closed_marker "$p" bug_fix_n_2026-10-30 BUILT 2026-10-30 0
 status "$p" bug_fix_n_2026-10-30 "[DONE] 2026-10-30 — BUILT: done"
 run closed-noparent "$p" '"hello"'
@@ -116,6 +154,19 @@ p="$(project open-done-list)"; marker "$p" bug_fix_d_2026-10-30 "5 Implement"; s
 run open-done-list "$p" '"hello"'
 case "$OUT" in *TEAM-MODE-ACTIVE*) ;; *) fail open-done-list "'[DONE' inside a word must stay open: $OUT" ;; esac
 case "$OUT" in *TEAM-MODE-CLOSED*) fail open-done-list "'[DONE' inside a word read as closed: $OUT" ;; esac
+
+# 6d. a team root without skills/: neither block names SKILL.md or a workflow
+#     file, and the rest of each block stays.
+bare="$TMP/team without skills"; mkdir -p "$bare"
+p="$(project noskills-open)"; marker "$p" bug_fix_s_2026-10-30 "3 Design"; status "$p" bug_fix_s_2026-10-30 "# Status: s"
+OUT="$(printf '{"prompt":"hello"}' | CLAUDE_PLUGIN_ROOT="$bare" CLAUDE_PROJECT_DIR="$p" bash "$HOOK")"
+case "$OUT" in *TEAM-MODE-ACTIVE*bug_fix_s_2026-10-30*"1. If the full text of the team skill is not in your context"*"2. Continue the existing run"*"</TEAM-MODE-ACTIVE>"*) ;; *) fail noskills-open "open block incomplete: $OUT" ;; esac
+case "$OUT" in *"begins with a summary"*|*"SKILL.md"*|*"The steps of this workflow"*|*"skills/team/references/bug_fix.md"*) fail noskills-open "a file missing from the team root is named: $OUT" ;; esac
+p="$(project noskills-closed)"; closed_marker "$p" bug_fix_t_2026-10-30 BUILT 2026-10-30 0
+status "$p" bug_fix_t_2026-10-30 "[DONE] 2026-10-30 — BUILT: done"
+OUT="$(printf '{"prompt":"hello"}' | CLAUDE_PLUGIN_ROOT="$bare" CLAUDE_PROJECT_DIR="$p" bash "$HOOK")"
+case "$OUT" in *TEAM-MODE-CLOSED*bug_fix_t_2026-10-30*"1. If the full text of the team skill is not in your context"*"2. Read .dream-team-tracking/"*"</TEAM-MODE-CLOSED>"*) ;; *) fail noskills-closed "closed block incomplete: $OUT" ;; esac
+case "$OUT" in *"begins with a summary"*|*"SKILL.md"*|*"The steps of this workflow"*) fail noskills-closed "a file missing from the team root is named: $OUT" ;; esac
 
 # 7. legacy directory present: notice on every prompt, slash included, even when empty
 p="$(project legacy)"; mkdir -p "$p/.claude-tracking"
