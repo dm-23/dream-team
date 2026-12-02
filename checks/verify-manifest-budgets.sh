@@ -138,7 +138,7 @@ tpl=templates/learnings.md
 if [ ! -f "$tpl" ]; then
   echo "FAIL: $tpl not found" >&2; status=1
 else
-  tpl_tokens=$(( ($(wc -c < "$tpl") + 3) / 4 ))
+  tpl_tokens=$(( ($(tr -d '\r' < "$tpl" | wc -c) + 3) / 4 ))
   max_rows="$(read_budget learningsIndexMaxRows)"
   row_tokens="$(read_budget learningsIndexRowTokens)"
   override="$(sed -n '/"overrides"[[:space:]]*:/,/}/p' "$tmp/budgets-block" \

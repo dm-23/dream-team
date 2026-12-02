@@ -17,9 +17,10 @@
 #                        the marker is to be deleted, the message is a
 #                        standalone request.
 #   <TEAM-MODE-CLOSED>   the marker names a run whose status.md is closed (its
-#                        first line contains "[DONE" or "Complete —"); the
-#                        message is feedback on that run and the team skill's
-#                        references/follow-up.md says what to do with it.
+#                        first line contains "[DONE]", "[DONE —" or
+#                        "Complete —"); the message is feedback on that run
+#                        and the team skill's references/follow-up.md says
+#                        what to do with it.
 #                        Never on a slash command.
 #   <TEAM-MODE-ACTIVE>   a run is open; the message belongs to it. Never on a
 #                        slash command, which is an explicit instruction.
@@ -170,10 +171,11 @@ if [ "$slash" -eq 0 ] && [ -f "$MARKER" ]; then
     if [ ! -f "$status_file" ]; then
       state="missing"
     else
-      # A run is closed when its first line carries [DONE (4.x) or Complete —
-      # (older prose closings); the status.md decides, not the marker's state line.
+      # A run is closed when its first line carries [DONE] (4.x), [DONE — or
+      # Complete — (older prose closings); a bare [DONE inside a word (a link,
+      # a list name) is not one. The status.md decides, not the marker's state line.
       first="$(head -1 "$status_file" 2>/dev/null | tr -d '\r')"
-      if printf '%s' "$first" | grep -qF '[DONE' || printf '%s' "$first" | grep -qF 'Complete —'; then
+      if printf '%s' "$first" | grep -qF '[DONE]' || printf '%s' "$first" | grep -qF '[DONE —' || printf '%s' "$first" | grep -qF 'Complete —'; then
         state="closed"
       fi
     fi

@@ -35,6 +35,20 @@ status() { # dir context_id first-line
   mkdir -p "$1/.dream-team-tracking/$2"
   printf '%s\n\n**Workflow:** Bug Fix\n' "$3" > "$1/.dream-team-tracking/$2/status.md"
 }
+is_exec() { # team-root path -> 0 when the file is executable
+  # The index is authoritative: Git Bash derives -x from a shebang. A file in
+  # no index (an installed plugin has no .git) falls back to -x; on Windows
+  # shells that bit cannot be read, so an existing file passes with a note.
+  local mode
+  mode="$(git -C "$1" ls-files -s -- "$2" 2>/dev/null | head -1)"; mode="${mode%% *}"
+  if [ -n "$mode" ]; then [ "$mode" = 100755 ]; return; fi
+  [ -x "$1/$2" ] && return 0
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*)
+      if [ -f "$1/$2" ]; then echo "note [exec-bit] $2 is in no git index; $(uname -s) cannot show its executable bit, not checked"; return 0; fi ;;
+  esac
+  return 1
+}
 
 # 1. nothing to say
 p="$(project empty)"
@@ -98,6 +112,10 @@ case "$OUT" in *TEAM-MODE-CLOSED*) ;; *) fail closed-prose-complete "expected cl
 p="$(project open-complete-word)"; marker "$p" bug_fix_o_2026-10-30 "5 Implement"; status "$p" bug_fix_o_2026-10-30 "# Status: Complete the import flow"
 run open-complete-word "$p" '"hello"'
 case "$OUT" in *TEAM-MODE-ACTIVE*) ;; *) fail open-complete-word "'Complete' without the dash must stay open: $OUT" ;; esac
+p="$(project open-done-list)"; marker "$p" bug_fix_d_2026-10-30 "5 Implement"; status "$p" bug_fix_d_2026-10-30 "# Status: in progress; see [DONE-list]"
+run open-done-list "$p" '"hello"'
+case "$OUT" in *TEAM-MODE-ACTIVE*) ;; *) fail open-done-list "'[DONE' inside a word must stay open: $OUT" ;; esac
+case "$OUT" in *TEAM-MODE-CLOSED*) fail open-done-list "'[DONE' inside a word read as closed: $OUT" ;; esac
 
 # 7. legacy directory present: notice on every prompt, slash included, even when empty
 p="$(project legacy)"; mkdir -p "$p/.claude-tracking"
@@ -131,6 +149,23 @@ HOOKS_CMD="$(sed -n 's/^[[:space:]]*"command": "\(.*\)",$/\1/p' "$ROOT/hooks/hoo
 team="$TMP/team root"; mkdir -p "$team/hooks"; cp "$ROOT/hooks/run-hook.cmd" "$ROOT/hooks/team-mode-prompt" "$team/hooks/"
 OUT="$(cd "$p" && printf '{"prompt":"hello"}' | CLAUDE_PLUGIN_ROOT="$team" CLAUDE_PROJECT_DIR="$p" bash -c "$HOOKS_CMD" 2>&1)"
 case "$OUT" in *TEAM-MODE-ACTIVE*bug_fix_l_2026-10-08*) ;; *) fail hooks-cmd-bash "hooks.json command under bash: $OUT" ;; esac
+
+# 9c. the hook files are committed executable: hooks/hooks.json runs the
+#     launcher directly, and outside Windows a launcher without the bit does
+#     not run. The helper itself is checked against a scratch index first.
+r="$TMP/exec-index"; mkdir -p "$r"
+printf '#!/usr/bin/env bash\n' > "$r/plain"; printf '#!/usr/bin/env bash\n' > "$r/marked"
+if git -C "$r" init -q 2>/dev/null && git -C "$r" add plain marked 2>/dev/null \
+  && git -C "$r" update-index --chmod=-x plain && git -C "$r" update-index --chmod=+x marked; then
+  is_exec "$r" plain && fail exec-bit-index "a file indexed 100644 read as executable"
+  is_exec "$r" marked || fail exec-bit-index "a file indexed 100755 read as not executable"
+  is_exec "$r" absent && fail exec-bit-index "a missing file read as executable"
+else
+  fail exec-bit-index "could not build a scratch git index"
+fi
+for s in team-mode-prompt guard-command run-hook.cmd; do
+  is_exec "$ROOT" "hooks/$s" || fail exec-bit "hooks/$s is not executable"
+done
 
 # 10. inbox due: only on a /team <task> prompt, only when the check says so
 # The team root (hooks, checks, manifest) is a directory of its own, "<project>.team",

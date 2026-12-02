@@ -12,7 +12,8 @@
 #
 # Workflow keys come from the sticky marker block in SKILL.md, transformed as
 # checks/verify-role-consistency.sh transforms them: lower case, spaces as
-# underscores. Sizes are wc -c of the files as checked out.
+# underscores. Sizes are counted with CR removed, so a CRLF checkout measures
+# the committed size.
 set -uo pipefail
 export LC_ALL=C
 
@@ -77,22 +78,22 @@ for f in "$REFS"/*.md; do
   name="${f##*/}"
   pat="(^|[^a-z_-])${name//./\\.}"
   reached=0
-  if tr -d '\r' < "$SKILL" | grep -qE "$pat"; then
+  if tr -d '\r' < "$SKILL" | grep -E "$pat" >/dev/null; then
     reached=1
   else
     for other in "$REFS"/*.md; do
       [ "$other" = "$f" ] && continue
-      if tr -d '\r' < "$other" | grep -qE "$pat"; then reached=1; break; fi
+      if tr -d '\r' < "$other" | grep -E "$pat" >/dev/null; then reached=1; break; fi
     done
   fi
   [ "$reached" = 1 ] || fail "$f is reachable from nowhere"
 done
 
 # --- 5. per-turn load: the core plus the largest workflow file ----------------
-skill_size="$(wc -c < "$SKILL" | tr -d ' ')"
+skill_size="$(tr -d '\r' < "$SKILL" | wc -c | tr -d ' ')"
 largest=""; largest_size=0
 for f in $workflow_files; do
-  s="$(wc -c < "$f" | tr -d ' ')"
+  s="$(tr -d '\r' < "$f" | wc -c | tr -d ' ')"
   if [ "$s" -gt "$largest_size" ]; then largest="$f"; largest_size="$s"; fi
 done
 total=$(( skill_size + largest_size ))

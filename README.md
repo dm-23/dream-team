@@ -87,7 +87,7 @@ Claude Code, a version-controlled project, and a bash shell (Git Bash or WSL on 
 
 Layer one is one install per machine, the same for every project. The team's prompts name its own files as `{team}/…`, and the plugin mechanism says where that is, so nothing depends on where the plugin was put or which version directory it sits in.
 
-Layers two and three live in the project. `/team-setup` hides both through `.git/info/exclude`, which is machine-local and needs no commit. It writes to your project's own `.gitignore` in one case only: when that file already carries a line for the legacy run-state directory, the line is replaced by the current one, so a project that chose to commit its ignore keeps that choice current.
+Layers two and three live in the project. `/team-setup` hides both through the repository's exclude file (`.git/info/exclude` in an ordinary clone), which is machine-local and needs no commit. It writes to your project's own `.gitignore` in one case only: when that file already carries a line for the legacy run-state directory, the line is replaced by the current one, so a project that chose to commit its ignore keeps that choice current.
 
 This split is the whole design. Layer one carries process and roles. Layer two carries every fact about your stack, your commands and your rules. An agent never hardcodes a language, a framework, a build command or a lint rule; it reads them.
 
@@ -283,7 +283,7 @@ Before 5.0.0 the team was cloned or copied into the project's `.claude/`. Such a
 
 1. Install the plugin (see "Install").
 2. Finish the open run, or `/team stop`.
-3. In the project, run `/dream-team:team-setup`, with the prefix: while the old install is there, the short name runs the old copy. It asks once, then removes the team's files from `.claude/` (for a clone, exactly the files that clone tracks, and its `.git`) and the old hook entries from `.claude/settings.json`. Your knowledge, run state, settings and anything else of yours in `.claude/` stay.
+3. In the project, run `/dream-team:team-setup`, with the prefix: while the old install is there, the short name runs the old copy. It asks once, then removes the team's files from `.claude/` (for a clone, exactly the files that clone tracks; its `.git` is kept and named in the report, for you to archive or delete by hand) and the old hook entries from `.claude/settings.json`. Your knowledge, run state, settings and anything else of yours in `.claude/` stay.
 4. Reopen the session. From here the short names are the plugin's.
 
 It refuses, and says why, while a run is open or when a file of the old clone was edited in place.
@@ -395,7 +395,7 @@ The documentation does not settle two behaviours: whether the hook's combined ou
 | Generated files appear in version control | The exclude lines were not added | `/team-setup` |
 | `/team` says the run state is still in the legacy directory | Updated to 4.0.0, state not moved yet | `/team stop` if a run is open, then `/team-setup` |
 | Sticky mode stopped after updating to 4.0.0 | The open run's marker is in the legacy directory, which the hook no longer reads | `/team stop`, `/team-setup`, `/team resume` |
-| An old run is listed as open on every preflight | Its `status.md` was closed by an earlier version with `[DONE]` later in the first line, `**[DONE — date]**` or `Complete —` | Nothing: 4.5.0 reads `[DONE` or `Complete —` anywhere in that line as closed |
+| An old run is listed as open on every preflight | Its `status.md` was closed by an earlier version with `[DONE]` later in the first line, `**[DONE — date]**` or `Complete —` | Nothing: the hook reads `[DONE]`, `[DONE —` or `Complete —` anywhere in that line as closed |
 | `/team` starts but behaves like an older version, or every command and role appears twice | The session still holds the old prompts, or an old in-project install in `.claude/` shadows the plugin | Reopen the session; `/dream-team:team-setup` removes an old install |
 | The Reviewer reports "Critical zones: section missing" | `PROJECT-RULES.md` predates 4.3.0 | `/generate-knowledge PROJECT-RULES.md` |
 | The Designer reports `Design language: topic missing` | `FRONTEND-ARCHITECTURE.md` predates 4.4.0 | `/generate-knowledge FRONTEND-ARCHITECTURE.md REVIEW-CHECKLIST.md` |
