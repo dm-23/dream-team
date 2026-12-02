@@ -142,7 +142,7 @@ When a run closes — after `status.md` is `[DONE]` and the marker is `state=clo
 For each call:
 
 1. Look up `workflows.{workflow}.{call}`. The workflow key is the workflow's name lowercased with spaces as underscores (`bug_fix`, `full_feature`). The call is the role's name, except `researcher-explorer:wide` for the wide research pass and `reviewer:final` for the Full Feature final review. Where the cell is `low / medium / high`, take the entry for the Complexity.
-2. If the run is hard, move one tier up in `tiers`. The top tier and `ceiling` stay where they are.
+2. If the run is hard, move one tier up in `tiers`; a `researcher-explorer` call stays on its cell. The top tier and `ceiling` stay where they are.
 3. Raise the result to `floors.{role}`, where the role is the call without its suffix.
 4. Cap it at the ceiling. The ceiling wins over the floor.
 5. If the result equals the ceiling, omit `model`: the subagent then inherits the session model exactly, version and context variant included, which an alias would not. Otherwise pass the tier as the Agent call's `model`.

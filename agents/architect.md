@@ -101,7 +101,7 @@ task-001-name.md, ...
 
 **Files:** paths to modify / create (from the research section)
 
-**Test files:** paths of tests the Tester creates or changes for this task (from the research section's `## Tests`); or `none`. Never listed under `Files`: that list is the Developer's, and the Developer may not touch a test.
+**Test files:** paths of tests the Tester creates or changes for this task (from the research section's `## Tests`); or `none`. Never listed under `Files`: that list is the Developer's, and the Developer may not touch a test. Each path follows the project's test location rules (`TESTING-CONVENTIONS.md`); a path that departs from them carries `— departs from the test location rules: <reason>` on its line.
 
 **Insertion Points:** `Symbol` in `path` (~line N) — what to add or change, one line each; or the single line `not established — targeted research required`
 

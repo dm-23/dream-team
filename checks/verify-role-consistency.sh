@@ -81,13 +81,14 @@ fi
 
 # --- model routing: floors, matrix and agent files agree ---------------------
 # The orchestrator computes every Agent call's model from this block: the
-# cell for its workflow and call, one tier up for a hard run, then the role's
-# floor and the session ceiling. A role without a floor, a workflow without a
-# block or a misspelt tier silently changes the model a call gets, so each is
-# refused here. The block must occur once; an ambiguous manifest is refused,
-# as in verify-manifest-budgets.sh. Every value is taken raw, whatever it
-# looks like, and must then be a quoted tier: a pattern that only matched
-# well-formed values would skip "Opus", "sonnet-4" or a bare number.
+# cell for its workflow and call, one tier up for a hard run (never for a
+# researcher-explorer call), then the role's floor and the session ceiling. A
+# role without a floor, a workflow without a block or a misspelt tier silently
+# changes the model a call gets, so each is refused here. The block must occur
+# once; an ambiguous manifest is refused, as in verify-manifest-budgets.sh.
+# Every value is taken raw, whatever it looks like, and must then be a quoted
+# tier: a pattern that only matched well-formed values would skip "Opus",
+# "sonnet-4" or a bare number.
 mr_count="$(grep -c '"modelRouting"[[:space:]]*:' team-manifest.json)"
 if [ "$mr_count" != 1 ]; then
   echo "FAIL: team-manifest.json has $mr_count modelRouting blocks, expected 1" >&2

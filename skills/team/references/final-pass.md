@@ -12,6 +12,8 @@ After the Reviewer has approved the run's whole change set, the change-reviewer 
 
 ## Handoff
 
+First log in the Decisions log each `Test files` path a task file marks `— departs from the test location rules: <reason>`, one line with its reason: a finding on where that test sits then arrives with its `Decision:` line.
+
 One handoff → change-reviewer, `mode/phase: final-pass`, model from the cell `<workflow>.change-reviewer`. `inputs`:
 
 - `range: <baseline-sha>..working tree`, the sha of `status.md → Baseline`;

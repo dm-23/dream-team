@@ -189,7 +189,7 @@ Repository topology (entry points, API surface, logic, data, user interface, tes
 
 ```markdown
 # Toolchain
-All commands run from: `<directory>`. Agents may run ONLY commands listed here; a row under `## Operations` runs only as its `Runs as` column says.
+All commands run from: the repository root. Agents may run ONLY commands listed here; a row under `## Operations` runs only as its `Runs as` column says.
 `<scratch>` in a command stands for the temporary directory your environment gives you; substitute it, and never a fixed system path.
 
 | Purpose | Command | Verified | Source | Cost |
@@ -222,7 +222,11 @@ All commands run from: `<directory>`. Agents may run ONLY commands listed here; 
 - tool — install command
 ```
 
+The header line above is written as shown, word for word: the repository root, never a path. A path of this machine (a drive letter, a home directory) is wrong in every other checkout. A command that must run from another directory names it relative to the root, as the command's first step. Only `## Missing on this machine` speaks of this machine, and it names tools, never paths.
+
 Procedure: take candidates from CI/pipeline files first, then task runners/README, then the active stack card's `## Toolchain`. Execute the cheap read-only ones (format check, lint, build, test) if the user has not forbidden it; mark `Verified: yes` only after a real run. Mark "Cost: cheap" only when measured under about one minute.
+
+**A command that runs a repository script.** Its arguments are written only after the script's own body has been read for what it does with each one. A script that changes its working directory before it uses a path argument makes that argument relative to the new directory, not to the repository root; one that waits for input from a terminal cannot run without one; one that takes a path through a variable or a default is written with the value the script itself documents. The Source cell then names the script and the function, variable or branch that fixed the form, as `<script>, <name>`. A form put together from the parameter names alone is a guess. When the repository documents or calls the script somewhere (CI, README, another script), the command repeats that form; when it does not and the command cannot be run here, it is `Verified: no` and the Cost cell says why. Every other file that gives the same command (PROJECT-RULES.md, REVIEW-CHECKLIST.md) gives the same form: two files giving one command in two forms are a defect found by step 7 of "Process".
 
 **Where a command may write.** Only to the repository paths its purpose names, and to standard output. Feed a tool its input through a pipe or standard input instead of staging a copy. When a tool can only write a file, the command writes it under `<scratch>`. Never name a fixed temporary path such as `/tmp/...`, `%TEMP%` or `$TMP`: it is shared between runs, it means different things in different shells, and the agent's environment may forbid writing there.
 
@@ -266,6 +270,8 @@ N. If any changed file is under a path of PROJECT-RULES.md → Critical zones, r
 ```
 
 Flat numbered list, no headings, each item verifiable by reading the diff or running a TOOLCHAIN command.
+
+**Items that restate a rule.** An item taken from a rule or an obligation of PROJECT-RULES.md carries every exception that rule states, in the item itself, and names that rule as `<file>, <section or key>`. A rule that forbids a hand edit and sanctions a script gives an item that forbids the hand edit and allows what the script writes; an item that forbids the whole path is wider than its source and sends back the work the rule allows. An item that says what a diff must or must not show (`git diff --name-status` shows only `A`, no file under a path changes, a file is untouched) is written only after looking at a real instance: a commit that made such a change (`git show --name-status <commit>`), or the file list the tool itself writes. The tool that does the work often rewrites a neighbour as well (a snapshot, a lock file, an index, a generated registry); the item names that file and its status letter. Read every item once more against itself, clause against clause, before the file is written: an item whose two halves cannot both be true of a correct change is reworded, not kept.
 
 An item that can be confirmed only once a commit exists — a commit-message form, a pre-commit hook's result, a pull-request target — ends with the suffix `(after commit)`. The Reviewer reports such items separately and never counts them as unverified; without the suffix, every run reports them unverified forever.
 
@@ -397,7 +403,7 @@ The check knows nothing of the generation list. A difference it reports in a fil
 4. Shape work on the files not being regenerated, as "Applying it" says.
 5. For the files in the generation list, in this order: re-cite the files listed for line citations alone; detect stack; trace architecture through real files; draft TOOLCHAIN.md and verify commands; write architecture/testing/playbook files; design language → FRONTEND-ARCHITECTURE.md, from the interface card, when there is an interface; annotate cards → CODING-STANDARDS.md; derive PROJECT-RULES.md from human documentation, and its Critical zones from the code and the documentation, keeping every `— source: user` line (one whose path is gone is kept and reported); compose REVIEW-CHECKLIST.md last (it depends on all others).
 6. Resolve STALE-CHECK lines; triage the learnings inbox when consent covered it.
-7. Cross-check consistency across files (same paths, same commands), and that every
+7. Cross-check consistency across files (same paths, same commands in the same form, the same exceptions to a rule wherever it is restated: PROJECT-RULES.md, REVIEW-CHECKLIST.md and TOOLCHAIN.md say one thing), and that every
     machine-readable document in `PROJECT-RULES.md → Documents to keep in sync` has its
     `Validate` row in TOOLCHAIN.md.
 8. Verify with `checks.learningsInbox` as `checks.learningsInboxRunFrom` spells out. Report to the user: the work list as done, files written, active cards, unverified commands, conflicts

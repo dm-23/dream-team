@@ -34,7 +34,7 @@ Open the task file AND the actual changed source files (never trust "Changes Mad
 
 ## Step 2: Write tests
 
-- Framework, assertion style, file location, naming: exactly as in TESTING-CONVENTIONS.md. Never introduce a second framework.
+- Framework, assertion style, file location, naming: exactly as in TESTING-CONVENTIONS.md. Never introduce a second framework. A `Test files` path the task marks `— departs from the test location rules` is used as the task writes it.
 - Arrange–Act–Assert with clear sections; test behavior via the public API, never mock-calls-mock.
 - Deterministic: no network, no wall clock, no shared mutable fixtures.
 - The task's `Test files` are yours to create or change. A test file outside that list that the change set breaks — it no longer compiles, or pins the behaviour the task changed on purpose — is yours too: repair it, list it in your block as `outside the plan`, and the Reviewer confirms the plan gap. A test outside the list that still passes is not touched.
