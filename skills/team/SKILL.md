@@ -35,6 +35,7 @@ Answer in the language the task is written in. Record that language in status.md
 - A Reviewer report's `pre-existing` line is named in the final report to the user as candidates for a separate run; it never blocks and is never sent to rework.
 - Every `advisory` item of a Reviewer report is named in the final report to the user with its location, when it has one; an item with a code path also enters the final-pass gate list when the pass runs (`references/final-pass.md`).
 - The final report also names the `Fail-before:` result of a Bug Fix, or of a Quick Fix that reports a bug, and, when the Reviewer reported any, the critical-zone paths from its `Critical zone:` line.
+- When any Agent call returns, its line goes into status.md → "Call log"; when a Reviewer call returns a verdict, its report's lines are copied into "Review report", which later steps read, never memory. Both as `{team}/templates/status.md` spells out, a missing section included.
 
 ## Sticky team mode
 
