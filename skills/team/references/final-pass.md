@@ -24,6 +24,7 @@ One handoff → change-reviewer, `mode/phase: final-pass`, model from the cell `
 - `{team}/templates/review-baseline.md`;
 - the prior learnings lines;
 - `toolchain: run by the Reviewer at <sha> — <the Reviewer's Toolchain line>`, `<sha>` from `git rev-parse --short HEAD` and the line copied from the approving report.
+- `minor findings: brief`, when `review-run.md` says so.
 
 The envelope's `baseline:` names the run's baseline sha and the run's pre-existing uncommitted files. `expected output`: `.dream-team-tracking/{context_id}/reports/review-findings.md`. Never the plan, a task file, the brief, the exploration or a Reviewer report, not even as a path.
 
