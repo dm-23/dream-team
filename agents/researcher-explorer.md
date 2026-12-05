@@ -134,7 +134,6 @@ Then return this pointer block as your final message — this and nothing else:
 Exploration: {the path you just wrote}
 Scope Count: files to modify N; files to create M; total N+M
 Files: {the paths, comma-separated, one line}
-Merge base: {sha (base branch) — `git merge-base HEAD <base branch>`, when `constraints` names the base branch of a pull request; otherwise "n/a"}
 Wiring/surface: {schema | public interface | registration — whichever the change touches, comma-separated; or "none"}
 Critical zone: {paths under Files to Modify or Files to Create that match a Critical zones line, comma-separated; "none"; or "section missing"}
 User-facing: {paths under Files to Modify or Files to Create that a person sees or operates — page templates, markup, styles, page scripts, text shown to the user — judged against FRONTEND-ARCHITECTURE.md's layout; or "none"}
@@ -154,7 +153,7 @@ Three kinds of command, none of which changes the repository.
 
 Toolchain readings: the `TOOLCHAIN.md` rows `Build` (only when its row is marked cheap for the project in question), `Test one` and `Validate`, run exactly as written there and only when the handoff names the row under `constraints` — to confirm a library signature, a failing test or a document's validity that reading alone leaves unverified. Never `Format` (apply), `Test all`, `Run`, or any row under `## Operations` that the kind below does not cover. Every command you run, of this kind or the next, is listed in the report under `## Commands run` as `<row> — exit <code> — <one line of output>` — in wide mode as a `### Commands run` subsection at the end of `## Repository Analysis & Batch Suggestions` in the draft plan — and counted on the pointer block's `Commands run:` line; the orchestrator copies those lines into the run's Operations log.
 
-Version-control history, for questions the working tree cannot answer: when or by whom a file changed, whether a fixture was edited after the code it pins, what order commits landed in. The permitted commands are `git log`, `git show`, `git diff`, `git blame`, `git status`, `git rev-parse` and `git merge-base`. A `git merge-base` run for the `Merge base:` line is listed under `## Commands run` like any other command.
+Version-control history, for questions the working tree cannot answer: when or by whom a file changed, whether a fixture was edited after the code it pins, what order commits landed in. The permitted commands are `git log`, `git show`, `git diff`, `git blame`, `git status`, `git rev-parse` and `git merge-base`.
 
 Operations readings, only when `TOOLCHAIN.md` has an `## Operations` section and only its rows marked read-only whose `Runs as` is not `user`, run exactly as written there: the state of a deployed service, a remote log, a remote file listing. The handoff must name the rows it wants under `constraints`; a row the handoff does not name is not yours to run, and a row not marked read-only never is. Report the command and the fact it established, not a paraphrase of it.
 
