@@ -108,12 +108,15 @@ checks/                        the scripts the manifest's checks run: manifest b
                                the orchestrator's reference files, the integrity check
                                `/generate-knowledge` must pass after shape work, the status-line normaliser check, the learnings inbox
                                check, and the hook check for sticky mode and the guard
+evals/                         scenarios for `claude plugin eval`: paid model runs of the
+                               orchestrator and the generator, not part of CI; installed
+                               with the rest of this tree; see evals/README.md
 copilot/                       the GitHub Copilot edition: translation rules, overlays, the
                                installer and its tests
 .github/workflows/             this repository's CI
 docs/                          the team's own documents; never read as project documentation
 .gitignore                     this repository's own; the Copilot edition installs it beside its knowledge to hide it
-.gitattributes                 pins LF on the hook files and the clients under tools/; a CRLF checkout breaks them
+.gitattributes                 pins LF on the hook files, the clients under tools/ and the eval fixture scripts; a CRLF checkout breaks them
 ```
 
 ## The roles
