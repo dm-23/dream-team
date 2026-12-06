@@ -19,3 +19,8 @@ copilot/*.sh text eol=lf
 copilot/lib/*.awk text eol=lf
 copilot/files/dream-team/hooks/session-start text eol=lf
 copilot/files/dream-team/hooks/guard-command text eol=lf
+# evals/ holds the scenarios for `claude plugin eval`; with --scaffold it runs
+# each case's fixture.sh and the shared base through bash, which a CRLF
+# checkout breaks the same way.
+evals/_fixture/*.sh text eol=lf
+evals/*/fixture.sh text eol=lf

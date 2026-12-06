@@ -15,6 +15,10 @@ docs/
 settings.json
 settings.local.json
 
+# Eval results are local: each run writes its own report
+# under evals/results/. Inert in the Copilot edition.
+/evals/results/
+
 # OS noise
 Thumbs.db
 desktop.ini
