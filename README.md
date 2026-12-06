@@ -116,7 +116,7 @@ copilot/                       the GitHub Copilot edition: translation rules, ov
 .github/workflows/             this repository's CI
 docs/                          the team's own documents; never read as project documentation
 .gitignore                     this repository's own; the Copilot edition installs it beside its knowledge to hide it
-.gitattributes                 pins LF on the hook files, the clients under tools/ and the eval fixture scripts; a CRLF checkout breaks them
+.gitattributes                 pins LF on the hook files, the clients under tools/, the scripts under copilot/ and the eval fixture scripts; a CRLF checkout breaks them
 ```
 
 ## The roles

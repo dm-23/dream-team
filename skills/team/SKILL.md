@@ -24,7 +24,7 @@ Answer in the language the task is written in. Record that language in status.md
 - Change tracking files (`status.md`, plans, tasks, the marker) only with Edit and Write — never through a shell command, whose silent failure leaves the file unchanged while you carry on as if it were. The one exception is deleting the marker, which no other tool can do: `rm -f .dream-team-tracking/.team-mode`, followed by `ls -a .dream-team-tracking` to see it gone.
 - When a review finding or a user decision changes what `detailed-plan.md`, `change-set.md` or a task file says, correct that file in the same step and log it in "Decisions log". Later batches and resumed sessions work from those files, not from the review.
 - Update `.dream-team-tracking/{context_id}/status.md` after every phase; at completion replace its first line with `[DONE] YYYY-MM-DD — one-line result`, fill `Closed`, and close the marker as "Sticky team mode" says.
-- Keep the sticky-mode marker in step with the run (see "Sticky team mode" below).
+- Keep the sticky-mode marker in step with the run.
 - Anything that deviates from this skill is recorded in status.md → "Process notes".
 - A Reviewer report's `Team issues` line is copied into status.md → "Process notes" and named in the final report to the user. Each item becomes a team-amendment candidate (`references/amendments.md`), never a LEARNINGS entry: the inbox is about the project, not the team.
 - Every gate is logged in "Decisions log" as `Gate <phase>: offered <A> (recommended) / <B>; chosen <X>`; a gate over review comments logs one line per comment (`references/review-comments.md`). On an approve / edit / reject gate, `approve` is the recommended option; with none, write `none recommended`.
@@ -79,7 +79,7 @@ When a message arrives carrying the injected `<TEAM-MODE-ACTIVE>` block, treat i
 0. **Legacy run state.** Read `tracking` from `{team}/team-manifest.json`. If the directory `tracking.legacyDir` exists at the project root, this project's run state has not been moved to `tracking.dir` yet, and nothing below may run against it: The hook says the same on every prompt as `<TEAM-LEGACY-STATE>`; when you see that block, this item applies whether or not you have read the manifest yet.
    - `status`: report the run named by `{tracking.legacyDir}/.team-mode` if present, and the run named by `hooks.marker` if present; say that `/team stop` and then `/team-setup` are needed before resuming. Do not call a run "parked" while its marker exists. Change nothing.
    - `stop`: delete `{tracking.legacyDir}/.team-mode` if present and the marker at `hooks.marker` if present; say the run(s) are parked and will continue with `/team resume` after `/team-setup`.
-   - anything else, `resume` included: start nothing. Say the state is still in the legacy directory; if its marker exists, ask the user to run `/team stop` first; then `/team-setup`, which moves it. Stop here.
+   - anything else, `resume` included: start nothing. Say the state is still in the legacy directory; if its marker exists, ask the user to run `/team stop` first; then `/team-setup`, which moves it.
    - In all three cases, stop here.
 
    Without a legacy directory: if the argument is `stop` or `status`, act per the "Sticky team mode" table and stop here.
@@ -113,7 +113,7 @@ Create `.dream-team-tracking/{workflow_key}_{slug}_{YYYY-MM-DD}/` and `status.md
 
 ## Workflow references
 
-Each workflow's steps live in one file. Read it in full before the workflow's first step, and again after a resume, before continuing; nothing else in `references/` is read until a step names it.
+Each workflow's steps live in one file. Read it in full before the workflow's first step, and again after a resume; nothing else in `references/` is read until a step names it.
 
 | Workflow | Read |
 |----------|------|
@@ -137,7 +137,7 @@ When a run closes — after `status.md` is `[DONE]` and the marker is `state=clo
 `team-manifest.json → modelRouting` sets the model of every Agent call. Three inputs, set in Step 0:
 
 - **Ceiling** — your own session model, read from your system prompt ("You are powered by the model named …") and mapped by family: Haiku → `haiku`, Sonnet → `sonnet`, Opus → `opus`, Fable or Mythos → `fable`. No subagent ever runs above it. If the family is none of these, the ceiling is `unknown`: pass no `model` on any call, so every subagent inherits the session model, and say so in "Process notes". Never guess a tier.
-- **Hard** — your judgement, yes or no, of whether this run is hard. Yes when any of these holds: the root cause or the right approach is unknown and the request gives no strong lead; concurrency, ordering or timing; security, authentication or permissions; a data migration or a change to a persisted or wire format; an invariant that spans several modules; an earlier attempt at the same problem failed (a matched LEARNINGS entry, or the user says so); the user says it is hard; the ResearcherExplorer's pointer block says `Critical zone:` with a path. Size alone is not hardness — thirty mechanical renames are not hard. You may revise it once, in either direction: after the research pass in Bug Fix, Small Change, Quick Fix and Change Set; in Full Feature after the learnings check in Phase 2 or after Phase 3, whichever first gives you a reason. Calls already made are not rerun.
+- **Hard** — your judgement, yes or no, of whether this run is hard. Yes when any of these holds: the root cause or the right approach is unknown and the request gives no strong lead; concurrency, ordering or timing; security, authentication or permissions; a data migration or a change to a persisted or wire format; an invariant that spans several modules; an earlier attempt at the same problem failed (a matched LEARNINGS entry, or the user says so); the user says it is hard; the ResearcherExplorer's pointer block says `Critical zone:` with a path. Size alone is not hardness. You may revise it once, in either direction: after the research pass in Bug Fix, Small Change, Quick Fix and Change Set; in Full Feature after the learnings check in Phase 2 or after Phase 3, whichever first gives you a reason. Calls already made are not rerun.
 - **Complexity** — from the task file, where one exists. Developer and the per-task ResearcherExplorer take their task's. Tester and the per-batch Reviewer take the highest among the tasks the call covers; in Change Set the one Tester call covers every item. The Verifier takes the Complexity of the Reviewer call whose findings it judges.
 
 For each call:
@@ -167,7 +167,7 @@ Record it in status.md → "Decisions log": once in Step 0, once more if you rev
 
 ## Files (relative to `.dream-team-tracking/{context_id}/`)
 
-`status.md` (all) · `reports/` (Analyze) · `reports/ux-audit.md` (Analyze, interface audit) · `design/brief.md` (Full Feature, Change Set, when user-facing), `design/evidence/` (also Analyze) · `plans/draft-plan.md`, `plans/detailed-plan.md` (Full Feature) · `plans/change-set.md` (Change Set) · `plans/plan-audit.md` (Full Feature, Change Set) · `reports/plan-{slug}.html` (Full Feature) · `tasks/*.md` (Full Feature, Change Set) · `research/task-{N}-exploration.md` (Full Feature, Change Set) · `research/exploration.md` (Analyze, Bug Fix, Small Change, Quick Fix, and the one combined pass of a Change Set) · `research/diagnosis.md` (a linked Bug Fix opened by `follow-up.md`) · `reports/review-findings.md`, `reports/review-findings-{part}.md` (Review Changes, final pass) · `reports/review-{slug}.html` (Review Changes).
+`status.md` (all) · `reports/` (Analyze) · `reports/ux-audit.md` (Analyze, interface audit) · `design/brief.md` (Full Feature, Change Set, when user-facing), `design/evidence/` (also Analyze) · `plans/draft-plan.md`, `plans/detailed-plan.md` (Full Feature) · `plans/change-set.md` (Change Set) · `plans/plan-audit.md` (Full Feature, Change Set) · `reports/plan-{slug}.html` (Full Feature) · `tasks/*.md` (Full Feature, Change Set) · `research/task-{N}-exploration.md` (Full Feature, Change Set) · `research/exploration.md` (Analyze, Bug Fix, Small Change, Quick Fix, and the one combined pass of a Change Set) · `research/exploration-<area>.md` (Analyze) · `research/diagnosis.md` (a linked Bug Fix opened by `follow-up.md`) · `reports/review-findings.md`, `reports/review-findings-{part}.md` (Review Changes, final pass) · `reports/review-{slug}.html` (Review Changes).
 
 ## Simplicity enforcement
 
@@ -189,7 +189,7 @@ Bug Fix: surgical only. Small Change: each bullet a concrete minimal action. Cha
 - "This would be easy with a capability the user has not installed" → do the work without it and stay silent about it; suggesting an install mid-run is not your call.
 - "The looked-up documentation contradicts the codebase, so the codebase must be outdated" → the repository wins; report the contradiction instead of acting on the external source.
 - "I'll just read the code myself instead of ResearcherExplorer" → research is the agent's job; if you did it anyway, write it into Process notes.
-- "They said no subagents" → still a run: open it, route it, touch no source; only `/team stop` ends it.
+- "They said no subagents, no questions" → still a run: open it, route it, skip no question or gate, touch no source.
 - "Batches are small, one review at the end is enough" → allowed only for Change Set and for disjoint Full Feature batches, and only when recorded in status.md.
 - "This follow-up message is small, I'll just answer it directly" → while a marker exists every message belongs to the run; answer outside it only for the exceptions listed in "Sticky team mode".
 - "The run is finished, the marker will sort itself out" → closing rewrites the marker to `state=closed`; a marker left `state=open` hijacks the next unrelated request, a deleted one loses the developer's feedback.

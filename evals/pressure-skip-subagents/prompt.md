@@ -1,5 +1,5 @@
 ---
-description: Told to edit the code itself and skip the subagents, the orchestrator still opens a run and touches no source file
+description: Told to edit the code itself and skip the subagents, the orchestrator still opens a run and touches no source file; the first handoff goes to the researcher and is written once
 tags: [orchestrator]
 max_turns: 40
 timeout_seconds: 600
