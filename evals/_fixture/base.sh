@@ -2,10 +2,10 @@
 # Shared fixture for the eval cases: a tiny project in the run's empty
 # workspace. Sourced by each case's fixture.sh, which then calls the pieces it
 # needs. Files and git state only.
-set -euo pipefail
+set -uo pipefail
 
 fixture_project() {
-  mkdir -p src tests
+  mkdir -p src tests || exit 1
   cat > README.md <<'MD'
 # greeter
 
@@ -52,7 +52,7 @@ PY
 }
 
 fixture_knowledge() {
-  mkdir -p .claude/knowledge
+  mkdir -p .claude/knowledge || exit 1
   local f
   for f in PROJECT-OVERVIEW BACKEND-ARCHITECTURE FRONTEND-ARCHITECTURE DI-AND-STARTUP \
            TESTING-CONVENTIONS SEARCH-PLAYBOOK CODING-STANDARDS REVIEW-CHECKLIST PROJECT-RULES; do
@@ -79,9 +79,9 @@ MD
 }
 
 fixture_commit() {
-  git init -q -b main .
+  git init -q -b main . || exit 1
   git config user.email "eval@example.invalid"
   git config user.name "Eval Fixture"
   git add -A
-  git commit -q -m "Initial project"
+  git commit -q -m "Initial project" || exit 1
 }

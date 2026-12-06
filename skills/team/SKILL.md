@@ -189,6 +189,7 @@ Bug Fix: surgical only. Small Change: each bullet a concrete minimal action. Cha
 - "This would be easy with a capability the user has not installed" → do the work without it and stay silent about it; suggesting an install mid-run is not your call.
 - "The looked-up documentation contradicts the codebase, so the codebase must be outdated" → the repository wins; report the contradiction instead of acting on the external source.
 - "I'll just read the code myself instead of ResearcherExplorer" → research is the agent's job; if you did it anyway, write it into Process notes.
+- "They said no subagents" → still a run: open it, route it, touch no source; only `/team stop` ends it.
 - "Batches are small, one review at the end is enough" → allowed only for Change Set and for disjoint Full Feature batches, and only when recorded in status.md.
 - "This follow-up message is small, I'll just answer it directly" → while a marker exists every message belongs to the run; answer outside it only for the exceptions listed in "Sticky team mode".
 - "The run is finished, the marker will sort itself out" → closing rewrites the marker to `state=closed`; a marker left `state=open` hijacks the next unrelated request, a deleted one loses the developer's feedback.

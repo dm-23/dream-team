@@ -24,7 +24,7 @@ claude plugin eval . --scaffold --ablation none --no-publish --trust-plugin \
 - Three runs per case is the default; `--runs 1` is for trying a case, never for a decision.
 - Results and `report.html` land in `evals/results/<timestamp>/`, which git ignores.
 
-On Windows, Claude Code 2.1.331 refused a shell grant outright (no sandbox backend); whether 2.1.337 still does is not verified. If the grant is refused, run the same command with `--allow-tools Write Edit`. `resume-open-run` is expected to pass by reading the marker, which names the open run, but that is not verified without a shell (the orchestrator's resume check lists runs in Bash), so a red result there is not counted against the case. The two `gen-*` cases need a shell for the generator's scaffold check and are not verified without one. On Linux or macOS keep `Bash`.
+On Windows, Claude Code 2.1.331 refused a shell grant outright (no sandbox backend), and so did 2.1.337 on 2026-12-06 (`sandbox required but unavailable: … the Windows sandbox is not active on this session (feature gate off)`). If the grant is refused, run the same command with `--allow-tools Write Edit`. Without a shell `resume-open-run`, `gen-first-run-question` and `gen-empty-project` passed once each; that is one run per case, not a decision, and the orchestrator's resume check and the generator's scaffold check use a shell when one is granted. On Linux or macOS keep `Bash`.
 
 ## Add a case
 
@@ -57,5 +57,5 @@ Read every grader against the templates, the fixture and the skill text: one tha
 - A path in a `tool_used` `input_match` is matched in the tool input's JSON form, where a Windows separator is `\\`: match separators with `[/\\\\]+` inside a single-quoted YAML string.
 - Grade report wording with an `llm` grader on its meaning, not a regex on the team's words.
 - One grader per written envelope, plus one that it was written once.
-- A grader the untouched fixture already satisfies measures nothing.
-- A grader that looks for a string no team text contains can never fail: drop it.
+- A grader meant to show that the run did something measures nothing if the untouched fixture already satisfies it.
+- A `match: not_contains` grader for a string no team text contains can never fail, and a plain `regex` grader for such a string can almost never pass: drop either.

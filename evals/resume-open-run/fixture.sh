@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-set -euo pipefail
-. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../_fixture/base.sh"
+set -uo pipefail
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/../_fixture/base.sh" || exit 1
 fixture_project
 fixture_knowledge
 fixture_commit
@@ -38,6 +38,7 @@ add a footer line to the greeting
 ## Decisions log
 
 - 2026-11-20 — Models: ceiling=opus, hard=no — one line added to one function
+- 2026-11-20 — Gate 4: offered approve (recommended) / edit / reject; chosen approve
 
 ## Verify by hand
 
