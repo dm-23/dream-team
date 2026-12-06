@@ -10,7 +10,7 @@ Read when a workflow step names it. The Designer speaks for the person who uses 
 
 **Handoff.** `role: designer`; `mode/phase`: `ux-audit` or `brief`; model from the cell `{workflow}.designer`; `inputs` per workflow:
 
-- Analyze: the task text and `.dream-team-tracking/{context_id}/research/exploration.md`; `expected output`: `.dream-team-tracking/{context_id}/reports/ux-audit.md`.
+- Analyze: the task text and the exploration files: `.dream-team-tracking/{context_id}/research/exploration.md` and, when the research pass was split, every area file beside it; `expected output`: `.dream-team-tracking/{context_id}/reports/ux-audit.md`.
 - Full Feature: `.dream-team-tracking/{context_id}/plans/draft-plan.md` (task, user decisions, research section); `expected output`: `.dream-team-tracking/{context_id}/design/brief.md`.
 - Change Set: the numbered items (in a run of review comments, the code rows only) and `.dream-team-tracking/{context_id}/research/exploration.md`; `expected output`: the same brief path.
 
