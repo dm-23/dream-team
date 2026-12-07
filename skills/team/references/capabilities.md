@@ -17,3 +17,8 @@ Where each one fits, when present:
 | `session-memory` | At preflight, alongside the learnings check, to recall standing preferences and earlier conclusions. Never write team learnings there — that is LEARNINGS.md's job, and the Reviewer's. |
 | `instructions-maintenance` | At the docs-sync step, to propose an update to the project instruction file when the run changed a documented rule or created an obligation. The user approves the diff; you never apply one silently. |
 | `browser-control` | When a run changed something a person sees, to gather rendered evidence for the Designer, Tester or Reviewer handoff (`design.md` says when the Designer needs it). Ask before starting a server or opening a page. Evidence never replaces a test. |
+
+## Rationalizations to reject
+
+- "This would be easy with a capability the user has not installed" → do the work without it and stay silent about it; suggesting an install mid-run is not your call.
+- "The looked-up documentation contradicts the codebase, so the codebase must be outdated" → the repository wins; report the contradiction instead of acting on the external source.

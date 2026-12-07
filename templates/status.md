@@ -114,5 +114,5 @@ Lessons about the team itself found in this run, in the entry format of `{team}/
 <!--
 Closing rule: when the run completes, replace the FIRST line of this file with
 `[DONE] YYYY-MM-DD — {one-line result}`, fill the `Closed:` field, and close the
-marker (state=closed) as the team skill's "Sticky team mode" says.
+marker (state=closed) as the team skill's `references/closing.md` says.
 -->

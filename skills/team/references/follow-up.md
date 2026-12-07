@@ -4,7 +4,7 @@ Read first: `operations.md` (class 4) · `bug_fix.md` (classes 2 and 6) · `revi
 
 The hook said `<TEAM-MODE-CLOSED>`: the marker names a run whose `status.md` is closed, and the developer wrote into the same session afterwards. Nothing here starts from scratch — the run's diary already holds what was changed, what was verified and what was left to check.
 
-Read the closed run's `status.md`: `## Task`, `## Result`, `## Verify by hand`, `## Decisions log`, and note the paths of its `research/`, `plans/` and `tasks/` files. If the marker lacks `state=closed`, rewrite it to the closed form now (SKILL.md → "Sticky team mode"), with `result=` from `## Result` and `verify_open=` counted from `## Verify by hand`.
+Read the closed run's `status.md`: `## Task`, `## Result`, `## Verify by hand`, `## Decisions log`, and note the paths of its `research/`, `plans/` and `tasks/` files. If the marker lacks `state=closed`, rewrite it to the closed form now (`closing.md` → "Closing the marker"), with `result=` from `## Result` and `verify_open=` counted from `## Verify by hand`.
 
 Classify the message into one of six classes. Ask one AskUserQuestion naming the two candidate classes only when the words fit two of them; otherwise decide, and say the class in your first line.
 

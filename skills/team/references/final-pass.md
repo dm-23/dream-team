@@ -43,7 +43,7 @@ A finding keeps its `F-<n>` from the file. The `advisory` items are those of the
 
 ## The final-pass gate
 
-One AskUserQuestion of its own, asked after the vote and the rework it started (when any) and before the run closes. It is neither the batch gate of Full Feature, already asked, nor the closing question of `SKILL.md → Closing`, which comes only once `status.md` is `[DONE]`.
+One AskUserQuestion of its own, asked after the vote and the rework it started (when any) and before the run closes. It is neither the batch gate of Full Feature, already asked, nor the closing question of `closing.md`, which comes only once `status.md` is `[DONE]`.
 
 - **Nothing to ask.** With an empty gate list and no decision to revisit, no question is asked, and the Decisions log says `Final-pass gate: nothing to ask`.
 - **Text**, before the options, in this order: first the pointer block's `Blocked` items and uncovered requirements, when not empty; they are shown only when a gate is asked, and when none is they reach the developer through the final report only. Then the line `Decisions to revisit:` and under it one line each, `F-n · path:line · issue — "<the quoted decision>"`; then the Low and Nit items, `F-n · path:line · issue`, a rejected one with `— Verifier: <reason>`; then the advisory items, `A<n> · path:line · issue`. A text past about forty lines shows `F-n · path:line` and `A<n> · path:line` only and names `.dream-team-tracking/{context_id}/reports/review-findings.md` for the rest.

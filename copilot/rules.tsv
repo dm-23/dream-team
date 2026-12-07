@@ -15,12 +15,12 @@ skills/generate-knowledge/SKILL.md	One AskUserQuestion, in the language	One ques
 # orchestrator
 skills/team/*	`{team}/agents/`	`.github/agents/`
 skills/team/*	Task: $ARGUMENTS	Task: the text the user typed after the command
-skills/team/*	 Then fix the ceiling and judge `hard` as "Model routing" describes, and write the `Models:` line.	
+skills/team/*	 Then fix the ceiling and judge `hard` as `{team}/skills/team/references/agent-calls.md` → "Model routing" describes, and write the `Models:` line.	
 skills/team/*	never a published Artifact.	never a page published to a hosting service.
 skills/team/*	Never publish a report through the Artifact tool:	Never publish a report to a hosting service:
 skills/team/*	- "An Artifact is nicer to share than a local file" → Artifact publishing is rejected for this project; the deliverable is a local HTML file and its path.\n	
 skills/team/*	run in parallel on opus or above, so	run in parallel, so
-skills/team/*	honestly: it selects the model tier under "Model routing".	honestly.
+skills/team/*	honestly: it selects the model tier under `agent-calls.md` → "Model routing".	honestly.
 skills/team/*	, and its model comes from the cell `change_set.reviewer`.	.
 skills/team/*	3. AskUserQuestion:	3. Ask through the question tool:
 skills/team/*	5. AskUserQuestion:	5. Ask through the question tool:
