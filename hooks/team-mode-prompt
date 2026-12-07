@@ -180,12 +180,20 @@ if [ "$slash" -eq 0 ] && [ -f "$MARKER" ]; then
       fi
     fi
     cid="$(escape_for_json "$context_id")"
-    # The rules for status.md, gates and Agent calls live in SKILL.md. A summary
-    # of a long session keeps its path, and at best the results it gave, but not
-    # its text, so the open and the closed block both name it.
+    # The rules for status.md and gates, and the list of files each moment
+    # reads, live in SKILL.md; the model and the handoff limits of every Agent
+    # call live in references/agent-calls.md. A summary of a long session keeps
+    # their paths, and at best the results they gave, but not their text, so
+    # the open and the closed block both name them: a closed run still makes
+    # Agent calls (operations.md hands a read-only row to the ResearcherExplorer;
+    # amendments.md calls the Verifier after the closing question).
     skill_reread=""
     if [ -n "$TEAM_ROOT" ] && [ -f "$TEAM_ROOT/skills/team/SKILL.md" ]; then
-      skill_reread=" When this conversation begins with a summary of an earlier part of the session, the skill's text is gone, even if the summary says the skill was loaded and even if you remember its rules: read ${TEAM_ROOT_JSON}/skills/team/SKILL.md in full first, before any other file of the team; invoking the skill loads this same text, so one of the two is enough. It holds the rules for status.md, gates and Agent calls."
+      skill_reread=" When this conversation begins with a summary of an earlier part of the session, the skill's text is gone, even if the summary says the skill was loaded and even if you remember its rules: read ${TEAM_ROOT_JSON}/skills/team/SKILL.md in full first, before any other file of the team; invoking the skill loads this same text, so one of the two is enough. It holds the rules for status.md and gates, and names the file each moment reads."
+    fi
+    calls_reread=""
+    if [ -n "$TEAM_ROOT" ] && [ -f "$TEAM_ROOT/skills/team/references/agent-calls.md" ]; then
+      calls_reread=" Every Agent call takes its model and the limits of its handoff from ${TEAM_ROOT_JSON}/skills/team/references/agent-calls.md: when its full text is not in your context, read it before the next Agent call, even if a summary lists the models."
     fi
     if [ "$state" = "missing" ]; then
       context="${context}<TEAM-MODE-STALE>\n"
@@ -202,7 +210,7 @@ if [ "$slash" -eq 0 ] && [ -f "$MARKER" ]; then
       [ -z "$parent" ] || parent_clause="; parent $(escape_for_json "$parent")"
       context="${context}<TEAM-MODE-CLOSED>\n"
       context="${context}Run ${cid} closed ${closed_on} with result ${result}; ${verify_open} Verify by hand lines open${parent_clause}. The run is not open, but this message arrives in its project right after it: treat it as feedback on that run, not as a standalone request.\n"
-      context="${context}1. If the full text of the team skill is not in your context (never loaded in this session, or dropped by a summary), invoke it now (Skill tool, name \\\"dream-team:team\\\").${skill_reread} 2. Read .dream-team-tracking/${cid}/status.md and ${TEAM_ROOT_JSON}/skills/team/references/follow-up.md, and follow follow-up.md: it says which messages update the closed run, which open a linked run, which start a new task, and which are not about the run at all. 3. Stay in the orchestrator role. If the marker lacks a state=closed line, rewrite it to the closed form the team skill describes before anything else.\n"
+      context="${context}1. If the full text of the team skill is not in your context (never loaded in this session, or dropped by a summary), invoke it now (Skill tool, name \\\"dream-team:team\\\").${skill_reread}${calls_reread} 2. Read .dream-team-tracking/${cid}/status.md and ${TEAM_ROOT_JSON}/skills/team/references/follow-up.md, and follow follow-up.md: it says which messages update the closed run, which open a linked run, which start a new task, and which are not about the run at all. 3. Stay in the orchestrator role. If the marker lacks a state=closed line, rewrite it to the closed form the team skill describes before anything else.\n"
       context="${context}Handle directly, without the workflow: a request to stop team mode (delete .dream-team-tracking/.team-mode, confirm in one line), and questions about the run's own status.\n"
       context="${context}</TEAM-MODE-CLOSED>"
     else
@@ -224,6 +232,7 @@ if [ "$slash" -eq 0 ] && [ -f "$MARKER" ]; then
       if [ -n "$TEAM_ROOT" ] && [ -n "$wf_key" ] && [ -f "$TEAM_ROOT/skills/team/references/${wf_key}.md" ]; then
         reread="${reread} The steps of this workflow are in ${TEAM_ROOT_JSON}/skills/team/references/${wf_key}.md: when its full text is not in your context, read it again before the next step."
       fi
+      reread="${reread}${calls_reread}"
       context="${context}1. If the full text of the team skill is not in your context (never loaded in this session, or dropped by a summary), invoke it now (Skill tool, name \\\"dream-team:team\\\") and read .dream-team-tracking/${cid}/status.md before answering.${reread}\n"
       context="${context}2. Continue the existing run from its first unchecked phase. Never restart it and never open a second run in parallel.\n"
       context="${context}3. Stay in the orchestrator role: no production code, no tests, no build or test commands of your own — those belong to the Developer, Tester and Reviewer subagents.\n"

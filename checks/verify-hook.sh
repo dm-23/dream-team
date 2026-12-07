@@ -65,18 +65,22 @@ case "$OUT" in *TEAM-MODE-STALE*|*TEAM-LEGACY-STATE*) fail open "unexpected bloc
 case "$OUT" in *"skills/team/references/bug_fix.md"*) ;; *) fail open-workflow-file "the workflow's file is not named: $OUT" ;; esac
 # So is SKILL.md: a skill loaded before a summary has no text left after it.
 case "$OUT" in *"begins with a summary"*"skills/team/SKILL.md in full first"*) ;; *) fail open-skill-file "SKILL.md is not named: $OUT" ;; esac
+# And so is agent-calls.md, read before the next Agent call: the model and handoff limits are there.
+case "$OUT" in *"skills/team/references/agent-calls.md"*"before the next Agent call"*) ;; *) fail open-agent-calls-file "agent-calls.md is not named before the next Agent call: $OUT" ;; esac
 printf 'context_id=bug_fix_x_2026-10-08\nworkflow=No Such Workflow\nphase=1\n' > "$p/.dream-team-tracking/.team-mode"
 run open-unknown-workflow "$p" '"hello"'
 case "$OUT" in *TEAM-MODE-ACTIVE*) ;; *) fail open-unknown-workflow "no active block: $OUT" ;; esac
 case "$OUT" in *"skills/team/references/no_such_workflow.md"*|*"The steps of this workflow"*) fail open-unknown-workflow "a file that does not exist is named: $OUT" ;; esac
 # SKILL.md exists whatever the marker's workflow line says: it is still named.
 case "$OUT" in *"skills/team/SKILL.md in full first"*) ;; *) fail open-unknown-workflow-rereads "SKILL.md is not named: $OUT" ;; esac
+case "$OUT" in *"skills/team/references/agent-calls.md"*) ;; *) fail open-unknown-workflow-rereads "agent-calls.md is not named: $OUT" ;; esac
 # A workflow line that is not one of the eight names reaches no path.
 for wf in 'Bug Fix ' 'Bug-Fix' '../references/bug_fix' 'bug_fix\..\quick_fix' 'Closing'; do
   printf 'context_id=bug_fix_x_2026-10-08\nworkflow=%s\nphase=1\n' "$wf" > "$p/.dream-team-tracking/.team-mode"
   run open-odd-workflow "$p" '"hello"'
   case "$OUT" in *"The steps of this workflow"*) fail open-odd-workflow "a workflow file is named for '$wf': $OUT" ;; esac
   case "$OUT" in *"skills/team/SKILL.md in full first"*) ;; *) fail open-odd-workflow "SKILL.md is not named for '$wf': $OUT" ;; esac
+  case "$OUT" in *"skills/team/references/agent-calls.md"*) ;; *) fail open-odd-workflow "agent-calls.md is not named for '$wf': $OUT" ;; esac
 done
 # Each name of the marker's workflow list in skills/team/SKILL.md maps to its
 # file, so a new workflow fails here until the hook's own list knows its key.
@@ -114,6 +118,8 @@ case "$OUT" in *TEAM-MODE-CLOSED*"1. If the full text of the team skill is not i
 case "$OUT" in *TEAM-MODE-CLOSED*"begins with a summary"*"skills/team/SKILL.md in full first"*"2. Read .dream-team-tracking/"*) ;; *) fail closed-skill-file "SKILL.md is not named in item 1: $OUT" ;; esac
 # A closed run has no next step: no workflow file, though the marker's workflow is a valid name.
 case "$OUT" in *"The steps of this workflow"*|*"skills/team/references/bug_fix.md"*) fail closed-no-workflow-file "a workflow file is named in the closed block: $OUT" ;; esac
+# A closed run still makes Agent calls: agent-calls.md is named inside item 1, before item 2.
+case "$OUT" in *TEAM-MODE-CLOSED*"skills/team/references/agent-calls.md"*"2. Read .dream-team-tracking/"*) ;; *) fail closed-agent-calls-file "agent-calls.md is not named in item 1: $OUT" ;; esac
 run closed-slash "$p" '"/team status"'
 [ -z "$OUT" ] || fail closed-slash "expected silence: $OUT"
 
@@ -122,6 +128,7 @@ p="$(project nostatus)"; marker "$p" bug_fix_z_2026-10-08 "1 Clarify"
 run nostatus "$p" '"hello"'
 case "$OUT" in *TEAM-MODE-ACTIVE*) fail nostatus "run without status.md still active: $OUT" ;; esac
 case "$OUT" in *TEAM-MODE-STALE*bug_fix_z_2026-10-08*missing*) ;; *) fail nostatus "no stale block: $OUT" ;; esac
+case "$OUT" in *"agent-calls.md"*) fail nostatus-no-agent-calls "the stale block names agent-calls.md: $OUT" ;; esac
 
 # 6b. closed marker with every field
 closed_marker() { # dir context_id result closed verify_open [parent]
@@ -135,6 +142,7 @@ run closed-fields "$p" '"still broken on prod"'
 case "$OUT" in *'Run bug_fix_c_2026-10-30 closed 2026-10-30 with result COMMITTED abc1234; 3 Verify by hand lines open; parent bug_fix_p_2026-10-20.'*) ;; *) fail closed-fields "closed sentence wrong: $OUT" ;; esac
 case "$OUT" in *"full text of the team skill is not in your context"*"skills/team/SKILL.md in full first"*) ;; *) fail closed-fields-skill-file "SKILL.md is not named: $OUT" ;; esac
 case "$OUT" in *"The steps of this workflow"*) fail closed-fields-skill-file "a workflow file is named in the closed block: $OUT" ;; esac
+case "$OUT" in *"skills/team/references/agent-calls.md"*) ;; *) fail closed-fields-agent-calls-file "agent-calls.md is not named: $OUT" ;; esac
 p="$(project closed-noparent)"; closed_marker "$p" bug_fix_n_2026-10-30 BUILT 2026-10-30 0
 status "$p" bug_fix_n_2026-10-30 "[DONE] 2026-10-30 — BUILT: done"
 run closed-noparent "$p" '"hello"'
@@ -161,12 +169,12 @@ bare="$TMP/team without skills"; mkdir -p "$bare"
 p="$(project noskills-open)"; marker "$p" bug_fix_s_2026-10-30 "3 Design"; status "$p" bug_fix_s_2026-10-30 "# Status: s"
 OUT="$(printf '{"prompt":"hello"}' | CLAUDE_PLUGIN_ROOT="$bare" CLAUDE_PROJECT_DIR="$p" bash "$HOOK")"
 case "$OUT" in *TEAM-MODE-ACTIVE*bug_fix_s_2026-10-30*"1. If the full text of the team skill is not in your context"*"2. Continue the existing run"*"</TEAM-MODE-ACTIVE>"*) ;; *) fail noskills-open "open block incomplete: $OUT" ;; esac
-case "$OUT" in *"begins with a summary"*|*"SKILL.md"*|*"The steps of this workflow"*|*"skills/team/references/bug_fix.md"*) fail noskills-open "a file missing from the team root is named: $OUT" ;; esac
+case "$OUT" in *"begins with a summary"*|*"SKILL.md"*|*"The steps of this workflow"*|*"skills/team/references/bug_fix.md"*|*"agent-calls.md"*) fail noskills-open "a file missing from the team root is named: $OUT" ;; esac
 p="$(project noskills-closed)"; closed_marker "$p" bug_fix_t_2026-10-30 BUILT 2026-10-30 0
 status "$p" bug_fix_t_2026-10-30 "[DONE] 2026-10-30 — BUILT: done"
 OUT="$(printf '{"prompt":"hello"}' | CLAUDE_PLUGIN_ROOT="$bare" CLAUDE_PROJECT_DIR="$p" bash "$HOOK")"
 case "$OUT" in *TEAM-MODE-CLOSED*bug_fix_t_2026-10-30*"1. If the full text of the team skill is not in your context"*"2. Read .dream-team-tracking/"*"</TEAM-MODE-CLOSED>"*) ;; *) fail noskills-closed "closed block incomplete: $OUT" ;; esac
-case "$OUT" in *"begins with a summary"*|*"SKILL.md"*|*"The steps of this workflow"*) fail noskills-closed "a file missing from the team root is named: $OUT" ;; esac
+case "$OUT" in *"begins with a summary"*|*"SKILL.md"*|*"The steps of this workflow"*|*"agent-calls.md"*) fail noskills-closed "a file missing from the team root is named: $OUT" ;; esac
 
 # 7. legacy directory present: notice on every prompt, slash included, even when empty
 p="$(project legacy)"; mkdir -p "$p/.claude-tracking"

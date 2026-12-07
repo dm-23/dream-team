@@ -99,7 +99,7 @@ This repository, which is also what the plugin installs:
 .claude-plugin/                the plugin manifest and the marketplace entry that offers it
 team-manifest.json             the contract: what must exist, where, and what to check
 agents/                        twelve role prompts
-skills/                        three commands; skills/team/references/ holds one file per workflow and the shared mechanics the orchestrator reads per step
+skills/                        three commands; skills/team/references/ holds the orchestrator's preflight, start, agent-call and closing files, one file per workflow and the shared mechanics the orchestrator reads per step
 templates/                     status, handoff, learnings, report, capabilities, stack cards and the interface card
 hooks/                         sticky team mode and the guard, registered by hooks.json
 tools/                         the run-state migration and the status-line normaliser
