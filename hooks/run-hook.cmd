@@ -47,6 +47,9 @@ REM but the session keeps working normally.
 exit /b 0
 CMDBLOCK
 
+# No "set -uo pipefail" here, unlike the other scripts: a /bin/sh that runs
+# this file and lacks pipefail (older dash) exits non-zero on that line, and
+# given a script name the launcher must exit 0. Nothing below runs a pipeline.
 SCRIPT_DIR="$(cd "$(dirname "$0")" && pwd)"
 SCRIPT_NAME="$1"
 shift

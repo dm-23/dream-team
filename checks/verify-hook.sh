@@ -813,6 +813,9 @@ copilot_guard "$p" 'git push --force' "$broken"
 printf '#!/usr/bin/env bash\nexit 3\n' > "$broken/hooks/guard-command"
 copilot_guard "$p" 'git push --force' "$broken"
 [ "$RC" = 0 ] && [ -z "$OUT" ] || fail guard-failopen-crash "failing script: expected exit 0 and silence, got exit $RC: $OUT"
+# The shell half fails open without a script name too, and prints nothing on stdout
+OUT="$(bash "$LAUNCHER" </dev/null 2>/dev/null)"; RC=$?
+[ "$RC" = 0 ] && [ -z "$OUT" ] || fail launcher-no-script "no script name: expected exit 0 and no output, got exit $RC: $OUT"
 
 [ "$fails" -eq 0 ] && echo "hook: ok"
 exit $(( fails > 0 ))

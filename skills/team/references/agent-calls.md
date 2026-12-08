@@ -16,7 +16,7 @@ For each call:
 2. If the run is hard, move one tier up in `tiers`; a `researcher-explorer` call stays on its cell. The top tier and `ceiling` stay where they are.
 3. Raise the result to `floors.{role}`, where the role is the call without its suffix.
 4. Cap it at the ceiling. The ceiling wins over the floor.
-5. If the result equals the ceiling, omit `model`: the subagent then inherits the session model exactly, version and context variant included, which an alias would not. Otherwise pass `modelRouting.clients.{client}.{tier}` as the Agent call's `model`: `{client}` is `copilot` in a session that has a `task` or `runSubagent` tool, `claude-code` in any other.
+5. If the result equals the ceiling, omit `model`: the subagent then inherits the session model exactly, version and context variant included, which an alias would not. Otherwise pass `modelRouting.clients.{client}.{tier}` as the Agent call's `model`: `{client}` is the key that `references/clients.md` → Client selects, `claude-code` when that file was not read.
 
 | Session | Call | Cell | Hard | Floor | Result |
 |---------|------|------|------|-------|--------|

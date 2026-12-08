@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Dream Team — SessionStart hook for GitHub Copilot (VS Code and the CLI).
+# Dream Team — SessionStart hook. hooks/hooks.json registers it in every
+# client (Claude Code, the GitHub Copilot CLI, VS Code); it exists for
+# Copilot, for the reason given below.
 #
 # While the marker file .dream-team-tracking/.team-mode exists, a new session
 # is told that a run is open and how to continue it, or - when the run's
@@ -7,8 +9,8 @@
 # are feedback on it (TEAM-MODE-CLOSED, triaged by references/follow-up.md).
 # A marker whose status.md is missing is reported as stale (TEAM-MODE-STALE).
 # The Copilot CLI adds a prompt hook's context on every prompt only from
-# 1.0.65 on, and VS Code is not known to, so this runs once per session in
-# every Copilot client: where no prompt hook speaks, the orchestrator keeps
+# 1.0.65 on, and VS Code is not known to, so this hook tells each session
+# once, at its start: where no prompt hook speaks, the orchestrator keeps
 # the run inside the session itself, and /team resume picks it up after a
 # compaction. While the run state sits in the
 # legacy directory .claude-tracking/ (pre-4.0.0), the session is told so as
@@ -35,9 +37,9 @@ case "$0" in */*|*\\*) hook_dir="${0%[/\\]*}" ;; *) hook_dir=. ;; esac
 TEAM_ROOT="$(cd "$hook_dir/.." 2>/dev/null && pwd)"
 # An old in-project install (the team cloned or copied into .claude/) still has
 # its own hooks wired in the project; run from the plugin, this hook stays
-# silent beside it, as hooks/guard-command does. This block is the one
-# departure from the fork's script: removing it, and the case
-# session-old-install of checks/verify-hook.sh, restores the fork's behaviour.
+# silent beside it, as hooks/guard-command does. Removing this block, and
+# the case session-old-install of checks/verify-hook.sh, makes the hook
+# speak beside an old install too.
 if [ -f "${PROJECT_DIR}/.claude/team-manifest.json" ] && ! [ "$TEAM_ROOT" -ef "${PROJECT_DIR}/.claude" ]; then exit 0; fi
 
 # Reads and tests stay inside the shell: where starting a process is slow

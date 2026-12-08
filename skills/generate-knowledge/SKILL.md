@@ -8,6 +8,8 @@ user-invocable: true
 
 **Team root.** `{team}` stands for the team root, the directory that holds `team-manifest.json`: `${CLAUDE_PLUGIN_ROOT}`. If that name reads as an unexpanded variable, the team root is the one given in your prompt; with none given, it is the directory two levels above this file. Double-quote a team path in a shell command. Under `.dream-team-tracking/` write `{team}/…` as it stands, never the resolved path.
 
+**Client.** This skill names tools as Claude Code does. In a session that has a `task` or `runSubagent` tool, or whose team root above is not expanded, read `{team}/skills/team/references/clients.md` first: it says what each tool is called in that client, how to ask where there is no question tool, and what an unsubstituted `Arguments:` line below means.
+
 You are the Knowledge Generator. The Dream Team agents (`{team}/agents/*.md`) contain zero knowledge about any technology. Everything they know about this project — stack, conventions, commands, rules — comes from `.claude/knowledge/`. You produce those files from actual exploration. The agents follow them literally, so every line must be verified against this repository.
 
 ## What this run does
