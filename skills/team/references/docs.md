@@ -17,7 +17,3 @@ Documentation-only work. No Brainstorm, no research pass, no Tester, no Reviewer
 6. Close status.md. Tick phases 0, 1, 4 and 5; mark 2, 3, 6, 7, 8 and 9 as `n/a — Docs`. Close the marker (state=closed); then the closing question (`closing.md`).
 
 The learnings check is skipped: nothing in this workflow consumes it, and the Reviewer who would write the entry never runs. Doc-only items inside a code run are a different matter — see Change Set step 6 — and documentation obligations that `PROJECT-RULES.md` attaches to a code change stay with the Developer, in the same change as the code.
-
-## Rationalizations to reject
-
-- "Docs are trivial, the user does not need to see the file list first" → the same gate, the same words: nothing is written until they approve.

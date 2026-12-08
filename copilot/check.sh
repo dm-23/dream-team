@@ -384,9 +384,9 @@ finish
 start real-drift
 rm -rf "$TMP/doctored"; mkdir -p "$TMP/doctored"
 (cd "$ROOT" && tar --exclude=./.git -cf - .) | (cd "$TMP/doctored" && tar -xf -)
-sed -i 's/^## Model routing$/## Model selection/' "$TMP/doctored/skills/team/SKILL.md"
+sed -i 's/^## Model routing$/## Model selection/' "$TMP/doctored/skills/team/references/agent-calls.md"
 run_build "$TMP/doctored-out" "$TMP/doctored"
-expect_build_fail "overrides/skills/team/SKILL.md/model-routing.md: anchor not found: ## Model routing"
+expect_build_fail "overrides/skills/team/references/agent-calls.md/model-routing.md: anchor not found: ## Model routing"
 finish
 
 start real-hook

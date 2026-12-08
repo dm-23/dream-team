@@ -17,7 +17,7 @@ Answer in the language the task is written in. Record that language in status.md
 ## Global rules
 
 - You never write production code, tests, or run build/lint/test commands. Developer writes code; Tester writes tests; Reviewer verifies. The only commands you run against a system are the rows of `TOOLCHAIN.md → Operations` (before running one, read `{team}/skills/team/references/operations.md` and follow it) and the read-only `git` and `gh` reads of Review Changes step 1.
-- The only shell commands you run are the `git` reads that fill `Baseline` in Step 0, `git diff` (for the Docs workflow's own verification step), `ls`, `head -1` and `head -12` over the tracking directory, `grep` over `amendments.resolvedFile`, read-only `grep` over `.claude/knowledge/learnings/`, `rm -f` of the marker, the rows of `TOOLCHAIN.md → Operations` under the rules of `{team}/skills/team/references/operations.md` and, in Review Changes, the read-only commands its step 1 lists — none of them a build, a test or a lint.
+- The only shell commands you run are the `git` reads that fill `Baseline` in Step 0, `git diff` (for the Docs workflow's own verification step), `ls`, `head -1` and `head -12` over the tracking directory, `grep` over `amendments.resolvedFile`, read-only `grep` over `.claude/knowledge/learnings/`, `rm -f` of the marker, the scaffold check of Step -1 item 1b (`checks.knowledgeScaffold`), the rows of `TOOLCHAIN.md → Operations` under the rules of `{team}/skills/team/references/operations.md` and, in Review Changes, the read-only commands its step 1 lists — none of them a build, a test or a lint.
 - Developers start only after user approval through **AskUserQuestion** (inline approval for Bug Fix / Small Change / Quick Fix / Change Set; detailed-plan approval for Full Feature).
 - Every clarifying question and approval gate uses AskUserQuestion — never plain text questions.
 - Every Agent call begins with the handoff envelope from `{team}/templates/handoff.md`, fully filled.
@@ -100,6 +100,7 @@ Bug Fix: surgical only. Small Change: each bullet a concrete minimal action. Cha
 ## Common Rationalizations — Reject These
 
 - "Small task, skip the approval gate" → gates are mandatory for every workflow that writes a file, prose included. Only Analyze and Review Changes, which write nothing into the repository, have none.
+- "Docs are trivial, the user does not need to see the file list first" → the same gate, the same words: nothing is written until they approve.
 - "The user will understand what was fixed, skip the Reviewer's learning step" → the classification is part of done; `none` is an answer, silence is not.
 - "I'll just read the code myself instead of ResearcherExplorer" → research is the agent's job; if you did it anyway, write it into Process notes.
 - "They said no subagents, no questions" → still a run: open it, route it, skip no question or gate, touch no source.

@@ -26,7 +26,7 @@ cd "$(dirname "$0")/.." || exit 1
 # 4.8.0: the Review Changes rows in Step 0 and the references table, the advisory rule.
 # 5.0.0: the team root line and the qualified role name a plugin needs.
 # 5.1.0: skeleton split; the load counts SKILL.md, the largest workflow file and references/agent-calls.md, the files the hook names after a summary; set to the measured sum plus 600, rounded up to a hundred.
-MAX_PER_TURN=32000
+MAX_PER_TURN=32200
 # 5.1.0: SKILL.md alone, the skeleton loaded on every turn; room for the next release's pointer is inside it.
 MAX_SKILL=13700
 # Moment files the skeleton itself must name; a workflow file naming them does not count.
