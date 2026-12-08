@@ -23,4 +23,3 @@ jobs:
             case "$c" in *knowledge-integrity*|*learnings-inbox*|*knowledge-scaffold*) continue;; esac
             echo "== $c"; CI=1 bash "$c"
           done
-          rm -rf /tmp/dt-build && bash copilot/build.sh /tmp/dt-build

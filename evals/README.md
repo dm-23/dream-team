@@ -2,7 +2,7 @@
 
 These cases measure the first decision points of `/dream-team:team` and `/dream-team:generate-knowledge`: what is checked before a run, which workflow opens, the first handoff, what is left alone, and what the generator asks. Run them before and after a change to `skills/` or `templates/` and keep the change only if the results hold.
 
-They are real model runs through `claude plugin eval`, so they cost money and are not part of CI (CI runs the neutrality lint, `checks/verify-*.sh` and the Copilot build only). They need Claude Code 2.1.299 or later; the command and flags below were checked against the help text of 2.1.337.
+They are real model runs through `claude plugin eval`, so they cost money and are not part of CI (CI runs the neutrality lint and `checks/verify-*.sh` only). They need Claude Code 2.1.299 or later; the command and flags below were checked against the help text of 2.1.337.
 
 `evals/` is tracked, so it ships with every install of the plugin, like `checks/`; nothing loads it unless `claude plugin eval` is run.
 
