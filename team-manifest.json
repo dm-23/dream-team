@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "team": {
     "name": "dream-team",
-    "version": "5.1.0",
-    "description": "Stack-agnostic multi-agent development team for Claude Code. Invoke with /team <task>."
+    "version": "5.2.0",
+    "description": "Stack-agnostic multi-agent development team, one plugin for Claude Code and GitHub Copilot. Invoke with /team <task>."
   },
   "agents": [
     "brainstorm",

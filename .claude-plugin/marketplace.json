@@ -1,6 +1,6 @@
 {
   "name": "dream-team",
-  "description": "The Dream Team plugin for Claude Code.",
+  "description": "The Dream Team plugin for Claude Code and GitHub Copilot.",
   "owner": {
     "name": "dm-23"
   },
@@ -8,7 +8,7 @@
     {
       "name": "dream-team",
       "source": "./",
-      "description": "Stack-agnostic multi-agent development team for Claude Code. Invoke with /team <task>."
+      "description": "Stack-agnostic multi-agent development team, one plugin for Claude Code and GitHub Copilot. Invoke with /team <task>."
     }
   ]
 }
