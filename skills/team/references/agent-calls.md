@@ -6,7 +6,7 @@ Read at Step 0, before the `Models:` line, and again before an Agent call whenev
 
 `team-manifest.json → modelRouting` sets the model of every Agent call. Three inputs, set in Step 0:
 
-- **Ceiling** — your own session model, read from your system prompt ("You are powered by the model named …") and mapped by family: Haiku → `haiku`, Sonnet → `sonnet`, Opus → `opus`, Fable or Mythos → `fable`. No subagent ever runs above it. If the family is none of these, the ceiling is `unknown`: pass no `model` on any call, so every subagent inherits the session model, and say so in "Process notes". Never guess a tier.
+- **Ceiling** — your own session model, read from your system prompt ("You are powered by the model named …", or the model the client names) and mapped by family: Haiku → `haiku`, Sonnet → `sonnet`, Opus → `opus`, Fable or Mythos → `fable`. No subagent ever runs above it. If the family is none of these, or the client does not name it, the ceiling is `unknown`: pass no `model` on any call, so every subagent inherits the session model, and say so in "Process notes". Never guess a tier.
 - **Hard** — your judgement, yes or no, of whether this run is hard. Yes when any of these holds: the root cause or the right approach is unknown and the request gives no strong lead; concurrency, ordering or timing; security, authentication or permissions; a data migration or a change to a persisted or wire format; an invariant that spans several modules; an earlier attempt at the same problem failed (a matched LEARNINGS entry, or the user says so); the user says it is hard; the ResearcherExplorer's pointer block says `Critical zone:` with a path. Size alone is not hardness. You may revise it once, in either direction: after the research pass in Bug Fix, Small Change, Quick Fix and Change Set; in Full Feature after the learnings check in Phase 2 or after Phase 3, whichever first gives you a reason. Calls already made are not rerun.
 - **Complexity** — from the task file, where one exists. Developer and the per-task ResearcherExplorer take their task's. Tester and the per-batch Reviewer take the highest among the tasks the call covers; in Change Set the one Tester call covers every item. The Verifier takes the Complexity of the Reviewer call whose findings it judges.
 
@@ -16,7 +16,7 @@ For each call:
 2. If the run is hard, move one tier up in `tiers`; a `researcher-explorer` call stays on its cell. The top tier and `ceiling` stay where they are.
 3. Raise the result to `floors.{role}`, where the role is the call without its suffix.
 4. Cap it at the ceiling. The ceiling wins over the floor.
-5. If the result equals the ceiling, omit `model`: the subagent then inherits the session model exactly, version and context variant included, which an alias would not. Otherwise pass the tier as the Agent call's `model`.
+5. If the result equals the ceiling, omit `model`: the subagent then inherits the session model exactly, version and context variant included, which an alias would not. Otherwise pass `modelRouting.clients.{client}.{tier}` as the Agent call's `model`: `{client}` is `copilot` in a session that has a `task` or `runSubagent` tool, `claude-code` in any other.
 
 | Session | Call | Cell | Hard | Floor | Result |
 |---------|------|------|------|-------|--------|

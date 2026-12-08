@@ -220,12 +220,23 @@ full_feature:brainstorm researcher-explorer:wide designer researcher-explorer ar
   done <<< "$mr_calls"
 fi
 
-# --- agent files: every role inherits the session model ----------------------
-# A call that omits model must land exactly on the ceiling, so no agent file
-# may pin a model of its own: a pin above the session model would exceed it.
+# --- agent files: no model pin, hidden from the picker, Bash with execute -----
+# No role names a model: a call that omits model lands on the session model, and
+# a pin above it would exceed the ceiling. The field is absent, not "inherit".
+# Every role carries user-invocable: false, which asks a client to keep it out
+# of its picker.
+# A role that lists Bash also lists execute, the shell tool name of other clients.
 for r in $dir_roles; do
-  m="$(awk -F': ' '/^model: /{print $2; exit}' "agents/$r.md" | tr -d '\r')"
-  [ "$m" = inherit ] || { echo "FAIL: agents/$r.md declares model: $m, expected inherit" >&2; status=1; }
+  fm="$(awk '{sub(/\r$/, "")} NR==1 && $0=="---"{f=1; next} f && /^---/{exit} f' "agents/$r.md")"
+  m="$(echo "$fm" | awk -F': ' '/^model:/{print $2; exit}')"
+  echo "$fm" | grep -q '^model:' \
+    && { echo "FAIL: agents/$r.md declares model: $m, expected no model field" >&2; status=1; }
+  echo "$fm" | grep -qx 'user-invocable: false' \
+    || { echo "FAIL: agents/$r.md lacks user-invocable: false" >&2; status=1; }
+  tl="$(echo "$fm" | sed -n 's/^tools:[[:space:]]*//p' | head -n 1 | tr ',' '\n' | sed 's/^[[:space:]]*//; s/[[:space:]]*$//')"
+  if echo "$tl" | grep -qx 'Bash' && ! echo "$tl" | grep -qx 'execute'; then
+    echo "FAIL: agents/$r.md lists Bash in tools but not execute" >&2; status=1
+  fi
 done
 
 [ "$status" -eq 0 ] && echo "role consistency: ok"

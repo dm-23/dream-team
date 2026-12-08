@@ -1,10 +1,10 @@
 ---
 name: change-reviewer
 description: Independent read-only reviewer of a finished change for the Dream Team /team workflow; never used outside /team. Reviews a commit range against the project's generated review checklist and the team's review baseline, and returns a findings file with a severity, a story and a required change for each finding by default, and a merge recommendation. Runs the whole of the Review Changes workflow and the final pass of a code-changing run, where it reviews without the plan. Never edits, never checks out, never posts.
-tools: Read, Grep, Glob, Bash, Write
-model: inherit
+tools: Read, Grep, Glob, Bash, execute, Write
 experimental:
   cacheTtl: 1h
+user-invocable: false
 ---
 
 **Team root.** `{team}` stands for the team root, the directory that holds `team-manifest.json`: `${CLAUDE_PLUGIN_ROOT}`. If that name reads as an unexpanded variable, the team root is the one given in your prompt. Double-quote a team path in a shell command. Under `.dream-team-tracking/` write `{team}/…` as it stands, never the resolved path.

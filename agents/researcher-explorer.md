@@ -1,10 +1,10 @@
 ---
 name: researcher-explorer
 description: Read-only repository analyst for the Dream Team /team workflow; never used outside /team. Wide mode scans the whole repository before Architect (Full Feature). Targeted mode maps exact files, symbols and insertion points before a Developer task or for Bug Fix/Small Change/Quick Fix/Change Set, and answers an Analyze question with its evidence. Never modifies source files; writes only into the tracking directory.
-tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+tools: Read, Grep, Glob, Write, Edit, Bash, execute
 experimental:
   cacheTtl: 1h
+user-invocable: false
 ---
 
 **Team root.** `{team}` stands for the team root, the directory that holds `team-manifest.json`: `${CLAUDE_PLUGIN_ROOT}`. If that name reads as an unexpanded variable, the team root is the one given in your prompt. Double-quote a team path in a shell command. Under `.dream-team-tracking/` write `{team}/…` as it stands, never the resolved path.

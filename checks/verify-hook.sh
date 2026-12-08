@@ -1,21 +1,31 @@
 #!/usr/bin/env bash
-# Exercises hooks/team-mode-prompt and hooks/guard-command against scratch
-# project directories.
+# Exercises hooks/team-mode-prompt, hooks/session-start and hooks/guard-command
+# against scratch project directories, directly, through hooks/run-hook.cmd,
+# and through the commands hooks/hooks.json registers: the "command" form a
+# harness runs under bash and the "powershell" form, as Claude Code and
+# GitHub Copilot run them.
 #
 #   verify-hook.sh     (run from anywhere; it locates the team root from its own path)
 #
 # Each case builds a throwaway project, feeds a hook its payload on stdin
-# (UserPromptSubmit or PreToolUse) with CLAUDE_PROJECT_DIR pointing at it, and
+# (UserPromptSubmit, SessionStart or PreToolUse) with CLAUDE_PROJECT_DIR, or
+# the COPILOT_* variables, pointing at it, and
 # asserts on the text the hook prints. No JSON parser: the assertions are greps on the exact
-# strings the skill and the harness depend on. Exit 0 = every case passed,
+# strings the skill and the harness depend on. The PowerShell cases run where
+# a PowerShell exists (DREAM_TEAM_TEST_POWERSHELL, else pwsh, else
+# powershell.exe) and print one skip line elsewhere. Exit 0 = every case passed,
 # 1 = at least one failed; each failure names its case.
 set -uo pipefail
 export LC_ALL=C
+# Copilot's variables switch the prompt hook's output form: a case sets them itself.
+unset COPILOT_PROJECT_DIR COPILOT_PLUGIN_ROOT
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 HOOK="$ROOT/hooks/team-mode-prompt"
 GUARD="$ROOT/hooks/guard-command"
+SESSION="$ROOT/hooks/session-start"
 LAUNCHER="$ROOT/hooks/run-hook.cmd"
+CONFIG="$ROOT/hooks/hooks.json"
 TMP="$(mktemp -d)" || exit 1
 trap 'rm -rf "$TMP"' EXIT
 
@@ -49,6 +59,20 @@ is_exec() { # team-root path -> 0 when the file is executable
   esac
   return 1
 }
+# The guard's deny is one line in two forms: the top-level permissionDecision
+# GitHub Copilot reads, then the hookSpecificOutput Claude Code reads.
+DENY_TOP='{"permissionDecision":"deny","permissionDecisionReason":"'
+DENY_NESTED='"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny"'
+two_form_deny() { # TEXT [KEYWORD] -> 0 when TEXT is the deny in both forms, KEYWORD inside the first reason
+  case "$1" in "$DENY_TOP"*"${2:-}"*"$DENY_NESTED"*) return 0 ;; esac
+  return 1
+}
+two_form_deny '{"hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"r"}}' \
+  && fail deny-form "the nested form alone passes as the deny"
+two_form_deny '{"permissionDecision":"deny","permissionDecisionReason":"r"}' \
+  && fail deny-form "the top-level form alone passes as the deny"
+two_form_deny '{"permissionDecision":"deny","permissionDecisionReason":"r","hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"r"}}' \
+  || fail deny-form "the deny in both forms does not pass"
 
 # 1. nothing to say
 p="$(project empty)"
@@ -209,6 +233,117 @@ team="$TMP/team root"; mkdir -p "$team/hooks"; cp "$ROOT/hooks/run-hook.cmd" "$R
 OUT="$(cd "$p" && printf '{"prompt":"hello"}' | CLAUDE_PLUGIN_ROOT="$team" CLAUDE_PROJECT_DIR="$p" bash -c "$HOOKS_CMD" 2>&1)"
 case "$OUT" in *TEAM-MODE-ACTIVE*bug_fix_l_2026-10-08*) ;; *) fail hooks-cmd-bash "hooks.json command under bash: $OUT" ;; esac
 
+# 9b-1. the prompt hook under GitHub Copilot's variables prints its context
+#       twice, top-level for the CLI and nested; under Claude Code's, the
+#       nested form alone.
+hook_cmd() { # script -> the registered "command" form, JSON-unescaped
+  tr -d '\r' < "$CONFIG" | sed -n "s/^[[:space:]]*\"command\": \"\\(.*run-hook\\.cmd.* $1\\)\",\$/\\1/p" | head -1 | sed 's/\\"/"/g'
+}
+hook_powershell_cmd() { # script -> the registered "powershell" form, JSON-unescaped
+  tr -d '\r' < "$CONFIG" | sed -n "s/^[[:space:]]*\"powershell\": \"\\(.*run-hook\\.cmd.* $1\\)\",\$/\\1/p" | head -1 | sed 's/\\"/"/g'
+}
+PROMPT_CMD="$(hook_cmd team-mode-prompt)"
+copilot_prompt() { # PROMPT-JSON -> OUT, RC: the registered prompt command in project $p, as Copilot runs it
+  OUT="$(cd "$p" && printf '{"prompt":%s}' "$1" | env -u CLAUDE_PROJECT_DIR CLAUDE_PLUGIN_ROOT="$ROOT" COPILOT_PLUGIN_ROOT="$ROOT" COPILOT_PROJECT_DIR="$p" bash -c "$PROMPT_CMD" 2>&1)"; RC=$?
+}
+copilot_prompt '"hello"'
+case "$OUT" in '{"additionalContext":"'*TEAM-MODE-ACTIVE*bug_fix_l_2026-10-08*'"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"'*TEAM-MODE-ACTIVE*) ;; *) fail prompt-copilot "Copilot needs the context top-level and nested: exit $RC: $OUT" ;; esac
+OUT="$(cd "$p" && printf '{"prompt":"hello"}' | CLAUDE_PLUGIN_ROOT="$ROOT" CLAUDE_PROJECT_DIR="$p" bash -c "$PROMPT_CMD" 2>&1)"
+case "$OUT" in '{"additionalContext"'*) fail prompt-claude "Claude Code must get the nested form alone: $OUT" ;; esac
+case "$OUT" in *'"hookEventName": "UserPromptSubmit"'*TEAM-MODE-ACTIVE*bug_fix_l_2026-10-08*) ;; *) fail prompt-claude "no nested context: $OUT" ;; esac
+copilot_prompt '"/team status"'
+case "$OUT" in *TEAM-MODE-ACTIVE*) fail prompt-copilot-slash "a slash command must not be overridden in Copilot: $OUT" ;; esac
+OUT="$(cd "$p" && printf '{"prompt":"hello"}' | CLAUDE_PLUGIN_ROOT="$ROOT" COPILOT_PLUGIN_ROOT="$ROOT" CLAUDE_PROJECT_DIR="$p" bash -c "$PROMPT_CMD" 2>&1)"
+case "$OUT" in '{"additionalContext":"'*TEAM-MODE-ACTIVE*bug_fix_l_2026-10-08*'"hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"'*) ;; *) fail prompt-copilot-plugin-root "COPILOT_PLUGIN_ROOT alone must raise both forms: $OUT" ;; esac
+
+# 9b-2. hooks/hooks.json registers each event with its script through the
+#       launcher, in the "command" form; the guard only for Bash.
+for pair in UserPromptSubmit:team-mode-prompt SessionStart:session-start PreToolUse:guard-command; do
+  ev="${pair%%:*}" sc="${pair#*:}"
+  tr -d '\r' < "$CONFIG" | sed -n "/\"$ev\"/,/\]/p" | grep '"command":' | grep -q "run-hook\.cmd.* $sc\"" || fail config "$ev does not run $sc"
+  [ -n "$(hook_cmd "$sc")" ] || fail config "no command for $sc"
+  [ -n "$(hook_powershell_cmd "$sc")" ] || fail config "no PowerShell command for $sc"
+done
+tr -d '\r' < "$CONFIG" | sed -n '/"PreToolUse"/,/\]/p' | grep -q '"matcher": "Bash"' || fail config "PreToolUse matcher is not Bash"
+
+# 9b-3. every entry carries a "powershell" form beside its "command" (GitHub
+#       Copilot runs it on Windows): it names the entry's own script, and it is
+#       not the entry's last key, so it ends with a comma as the "command" line
+#       does. Read statically, so it speaks where no PowerShell exists.
+powershell_rule() { # hooks.json path -> one line per problem; nothing when every entry is right
+  local text pair ev sc range ps n_cmd n_ps
+  text="$(tr -d '\r' < "$1")"
+  for pair in UserPromptSubmit:team-mode-prompt SessionStart:session-start PreToolUse:guard-command; do
+    ev="${pair%%:*}" sc="${pair#*:}"
+    range="$(printf '%s\n' "$text" | sed -n "/\"$ev\"/,/\]/p")"
+    ps="$(printf '%s\n' "$range" | grep '^[[:space:]]*"powershell":')"
+    if [ -z "$ps" ]; then echo "$ev has no powershell form"; continue; fi
+    printf '%s\n' "$ps" | grep -q "run-hook\.cmd.* $sc\"" || echo "$ev: the powershell form does not run $sc"
+    printf '%s\n' "$ps" | grep -q '",$' || echo "$ev: the powershell form is the entry's last key"
+  done
+  n_cmd="$(printf '%s\n' "$text" | grep -c '^[[:space:]]*"command":')"
+  n_ps="$(printf '%s\n' "$text" | grep -c '^[[:space:]]*"powershell":')"
+  [ "$n_cmd" = "$n_ps" ] || echo "$n_cmd command forms, $n_ps powershell forms"
+}
+problems="$(powershell_rule "$CONFIG")"
+[ -z "$problems" ] || fail config-powershell "hooks/hooks.json: $problems"
+tr -d '\r' < "$CONFIG" | sed '/"powershell":.*session-start/d' > "$TMP/hooks-ps-missing.json"
+case "$(powershell_rule "$TMP/hooks-ps-missing.json")" in *"SessionStart has no powershell form"*) ;; *) fail config-powershell-missing "an entry without a powershell form passes the rule" ;; esac
+tr -d '\r' < "$CONFIG" | sed '/"powershell":/s/ guard-command",$/ team-mode-prompt",/' > "$TMP/hooks-ps-other.json"
+case "$(powershell_rule "$TMP/hooks-ps-other.json")" in *"PreToolUse: the powershell form does not run guard-command"*) ;; *) fail config-powershell-other "a powershell form naming another script passes the rule" ;; esac
+tr -d '\r' < "$CONFIG" | awk '/"powershell":.*guard-command/ { ps = $0; sub(/,$/, "", ps); next }
+  /"statusMessage": "Dream Team guard"/ { print $0 ","; print ps; next } { print }' > "$TMP/hooks-ps-last.json"
+case "$(powershell_rule "$TMP/hooks-ps-last.json")" in *"PreToolUse: the powershell form is the entry's last key"*) ;; *) fail config-powershell-last "a powershell form that is the entry's last key passes the rule" ;; esac
+
+# 9b-4. the "powershell" forms, run by a PowerShell from a plugin directory
+#       whose name has a space: the host is DREAM_TEAM_TEST_POWERSHELL, else
+#       pwsh, else powershell.exe; without one the cases are skipped.
+ps="${DREAM_TEAM_TEST_POWERSHELL:-}"
+if [ -z "$ps" ]; then
+  ps="$(command -v pwsh || command -v powershell.exe || true)"
+fi
+if [ -n "$ps" ] && "$ps" -NoProfile -NonInteractive -Command '$null' >/dev/null 2>&1; then
+  ps_root="$TMP/plugin with spaces"
+  mkdir -p "$ps_root/hooks"
+  case "$(uname -s)" in
+    MINGW*|MSYS*|CYGWIN*) cp "$LAUNCHER" "$ps_root/hooks/run-hook.cmd" ;;
+    *) { printf '#!/usr/bin/env bash\n'; cat "$LAUNCHER"; } > "$ps_root/hooks/run-hook.cmd" ;;
+  esac
+  chmod +x "$ps_root/hooks/run-hook.cmd"
+  cp "$HOOK" "$GUARD" "$SESSION" "$ps_root/hooks/"
+  ps_env_root="$ps_root"
+  if command -v cygpath >/dev/null 2>&1; then ps_env_root="$(cygpath -w "$ps_root")"; fi
+  OUT="$(printf '{"prompt":"hello"}' | CLAUDE_PLUGIN_ROOT="$ps_env_root" CLAUDE_PROJECT_DIR="$p" "$ps" -NoProfile -NonInteractive -Command "$(hook_powershell_cmd team-mode-prompt)" 2>&1)"; RC=$?
+  case "$RC:$OUT" in 0:*TEAM-MODE-ACTIVE*bug_fix_l_2026-10-08*) ;; *) fail powershell-prompt "exit $RC: $OUT" ;; esac
+  OUT="$(printf '{}' | env -u CLAUDE_PROJECT_DIR CLAUDE_PLUGIN_ROOT="$ps_env_root" COPILOT_PLUGIN_ROOT="$ps_env_root" COPILOT_PROJECT_DIR="$p" "$ps" -NoProfile -NonInteractive -Command "$(hook_powershell_cmd session-start)" 2>&1)"; RC=$?
+  case "$RC:$OUT" in 0:*TEAM-MODE-ACTIVE*bug_fix_l_2026-10-08*) ;; *) fail powershell-session "exit $RC: $OUT" ;; esac
+  OUT="$(printf '{"tool_name":"Bash","tool_input":{"command":"git push --force origin x"}}' | env -u CLAUDE_PROJECT_DIR CLAUDE_PLUGIN_ROOT="$ps_env_root" COPILOT_PLUGIN_ROOT="$ps_env_root" COPILOT_PROJECT_DIR="$p" "$ps" -NoProfile -NonInteractive -Command "$(hook_powershell_cmd guard-command)" 2>&1)"; RC=$?
+  [ "$RC" = 0 ] && two_form_deny "$OUT" 'force push' || fail powershell-guard "exit $RC: $OUT"
+elif [ -n "${DREAM_TEAM_TEST_POWERSHELL:-}" ]; then
+  fail powershell "DREAM_TEAM_TEST_POWERSHELL names a PowerShell that does not run: $ps"
+else
+  echo "hook: PowerShell tests skipped (PowerShell unavailable)"
+fi
+
+# 9b-5. a non-ASCII path in the payload reaches the guard intact through the
+#       "powershell" form: re-encoded as "?" it reads as a glob and an allowed
+#       rm is denied. Windows PowerShell only, called by name; the name is
+#       built from octal escapes. The force push first shows the guard runs
+#       on this path at all, since the launcher is silent when it does not.
+if command -v powershell.exe >/dev/null 2>&1; then
+  utf8_root="$ROOT"
+  if command -v cygpath >/dev/null 2>&1; then utf8_root="$(cygpath -w "$ROOT")"; fi
+  name="$(printf 'caf\303\251-d\303\274n')"
+  OUT="$(cd "$p" && printf '{"tool_name":"Bash","tool_input":{"command":"git push --force"}}' \
+    | env -u CLAUDE_PROJECT_DIR CLAUDE_PLUGIN_ROOT="$utf8_root" COPILOT_PLUGIN_ROOT="$utf8_root" COPILOT_PROJECT_DIR="$p" powershell.exe -NoProfile -NonInteractive -Command "$(hook_powershell_cmd guard-command)" 2>&1)"; RC=$?
+  [ "$RC" = 0 ] && two_form_deny "$OUT" 'force push' || fail powershell-guard-non-ascii "the guard did not run through the powershell form: exit $RC: $OUT"
+  OUT="$(cd "$p" && printf '{"tool_name":"Bash","tool_input":{"command":"rm -r ./%s"}}' "$name" \
+    | env -u CLAUDE_PROJECT_DIR CLAUDE_PLUGIN_ROOT="$utf8_root" COPILOT_PLUGIN_ROOT="$utf8_root" COPILOT_PROJECT_DIR="$p" powershell.exe -NoProfile -NonInteractive -Command "$(hook_powershell_cmd guard-command)" 2>&1)"; RC=$?
+  [ "$RC" = 0 ] && [ -z "$OUT" ] || fail powershell-guard-non-ascii "non-ASCII path in an allowed rm: expected silence, got exit $RC: $OUT"
+else
+  echo "skip [powershell-guard-non-ascii] powershell.exe not found"
+fi
+
 # 9c. the hook files are committed executable: hooks/hooks.json runs the
 #     launcher directly, and outside Windows a launcher without the bit does
 #     not run. The helper itself is checked against a scratch index first.
@@ -222,9 +357,76 @@ if git -C "$r" init -q 2>/dev/null && git -C "$r" add plain marked 2>/dev/null \
 else
   fail exec-bit-index "could not build a scratch git index"
 fi
-for s in team-mode-prompt guard-command run-hook.cmd; do
+for s in team-mode-prompt session-start guard-command run-hook.cmd; do
   is_exec "$ROOT" "hooks/$s" || fail exec-bit "hooks/$s is not executable"
 done
+
+# 9d. session-start carries the run into a new session, in every client: one
+#     line with the context top-level and nested; its closed-run test mirrors
+#     the prompt hook's cases 5 to 7.
+copilot_session() { # PROJECT -> OUT, RC: the registered command, as Copilot runs it
+  OUT="$(cd "$1" && printf '{}' | env -u CLAUDE_PROJECT_DIR CLAUDE_PLUGIN_ROOT="$ROOT" COPILOT_PLUGIN_ROOT="$ROOT" COPILOT_PROJECT_DIR="$1" bash -c "$(hook_cmd session-start)" 2>&1)"; RC=$?
+}
+p="$(project launcher)" # the open run of case 9
+OUT="$(printf '{}' | CLAUDE_PROJECT_DIR="$p" bash "$SESSION" 2>&1)"
+case "$OUT" in *'"hookSpecificOutput":{"hookEventName":"SessionStart"'*TEAM-MODE-ACTIVE*) ;; *) fail session-claude "no Claude Code session context: $OUT" ;; esac
+copilot_session "$p"
+case "$OUT" in '{"additionalContext":"'*TEAM-MODE-ACTIVE*bug_fix_l_2026-10-08*"$ROOT/skills/team/SKILL.md"*'"hookSpecificOutput":{"hookEventName":"SessionStart"'*) ;; *) fail session-open "exit $RC: $OUT" ;; esac
+OUT="$(cd "$p" && printf '{"hook_event_name":"SessionStart","cwd":"%s","source":"startup"}' "$p" \
+  | env -u CLAUDE_PROJECT_DIR -u COPILOT_PROJECT_DIR -u COPILOT_PLUGIN_ROOT CLAUDE_PLUGIN_ROOT="$ROOT" bash -c "$(hook_cmd session-start)" 2>&1)"; RC=$?
+case "$RC:$OUT" in '0:{"additionalContext":"'*TEAM-MODE-ACTIVE*bug_fix_l_2026-10-08*) ;; *) fail session-without-copilot-env "no context from the project directory: exit $RC: $OUT" ;; esac
+n="$(printf '%s' "$OUT" | tr -cd '"' | wc -c)"
+[ $((n % 2)) -eq 0 ] || fail session-open "odd number of double quotes in output"
+p="$(project session-closed)"; closed_marker "$p" bug_fix_s_2026-10-30 BUILT 2026-10-30 2
+status "$p" bug_fix_s_2026-10-30 "[DONE] 2026-10-30 — BUILT: fixed"
+copilot_session "$p"
+case "$OUT" in *TEAM-MODE-CLOSED*'Run bug_fix_s_2026-10-30 closed 2026-10-30 with result BUILT; 2 Verify by hand lines open.'*'references/follow-up.md'*'references/closing.md'*) ;; *) fail session-closed "exit $RC: $OUT" ;; esac
+p="$(project session-done)"; marker "$p" bug_fix_y_2026-10-08 "9 Close"; status "$p" bug_fix_y_2026-10-08 "# [DONE] 2026-10-08 — shipped"
+copilot_session "$p"
+case "$OUT" in *TEAM-MODE-ACTIVE*|*TEAM-MODE-STALE*) fail session-done "closed run without state=closed reported active or stale: $OUT" ;; esac
+case "$OUT" in *TEAM-MODE-CLOSED*bug_fix_y_2026-10-08*'result unknown'*) ;; *) fail session-done "no closed block: $OUT" ;; esac
+p="$(project session-legacy-done)"; marker "$p" bugfix_a_2026-08-14 "9 Close"; status "$p" bugfix_a_2026-08-14 "**[DONE — 2026-08-14]** shipped"
+copilot_session "$p"
+case "$OUT" in *TEAM-MODE-CLOSED*) ;; *) fail session-legacy-done "expected closed: $OUT" ;; esac
+p="$(project session-legacy-complete)"; marker "$p" analyze_b_2026-08-11 "4 Close"; status "$p" analyze_b_2026-08-11 "# [Analyze] Complete — report written"
+copilot_session "$p"
+case "$OUT" in *TEAM-MODE-CLOSED*) ;; *) fail session-legacy-complete "expected closed: $OUT" ;; esac
+p="$(project session-open-done-list)"; marker "$p" bug_fix_d_2026-10-30 "5 Implement"; status "$p" bug_fix_d_2026-10-30 "# Status: in progress; see [DONE-list]"
+copilot_session "$p"
+case "$OUT" in *TEAM-MODE-ACTIVE*) ;; *) fail session-open-done-list "'[DONE' inside a word must stay open: $OUT" ;; esac
+case "$OUT" in *TEAM-MODE-CLOSED*) fail session-open-done-list "'[DONE' inside a word read as closed: $OUT" ;; esac
+p="$(project session-open-complete-word)"; marker "$p" bug_fix_o_2026-10-30 "5 Implement"; status "$p" bug_fix_o_2026-10-30 "# Status: Complete the import flow"
+copilot_session "$p"
+case "$OUT" in *TEAM-MODE-ACTIVE*) ;; *) fail session-open-complete-word "'Complete' without the dash must stay open: $OUT" ;; esac
+case "$OUT" in *TEAM-MODE-CLOSED*) fail session-open-complete-word "'Complete' without the dash read as closed: $OUT" ;; esac
+p="$(project session-nostatus)"; marker "$p" bug_fix_z_2026-10-08 "1 Clarify"
+copilot_session "$p"
+case "$OUT" in *TEAM-MODE-ACTIVE*|*TEAM-MODE-CLOSED*) fail session-nostatus "run without status.md reported active or closed: $OUT" ;; esac
+case "$OUT" in *TEAM-MODE-STALE*bug_fix_z_2026-10-08*missing*) ;; *) fail session-nostatus "no stale block: $OUT" ;; esac
+p="$(project session-closed-nostatus)"; closed_marker "$p" bug_fix_m_2026-10-30 BUILT 2026-10-30 0
+copilot_session "$p"
+case "$OUT" in *TEAM-MODE-STALE*bug_fix_m_2026-10-30*missing*) ;; *) fail session-closed-nostatus "no stale block: $OUT" ;; esac
+p="$(project session-empty)"
+copilot_session "$p"
+[ "$RC" = 0 ] && [ -z "$OUT" ] || fail session-empty "expected silence, got exit $RC: $OUT"
+legacy_dir="$p/.claude-tracking"; mkdir -p "$legacy_dir"
+copilot_session "$p"
+case "$OUT" in *TEAM-LEGACY-STATE*'/team-setup'*) ;; *) fail session-legacy "no legacy block: $OUT" ;; esac
+# an old in-project install keeps its own hooks: run from the plugin, the
+# session hook is silent beside it, an open run and the legacy directory
+# included; run as that install's own copy, it still speaks
+p="$(project session-old-install)"; marker "$p" bug_fix_v_2026-11-20 "5 Implement"; status "$p" bug_fix_v_2026-11-20 "# Status: v"
+mkdir -p "$p/.claude"; cp "$ROOT/team-manifest.json" "$p/.claude/team-manifest.json"
+OUT="$(cd "$p" && printf '{}' | CLAUDE_PLUGIN_ROOT="$ROOT" CLAUDE_PROJECT_DIR="$p" bash -c "$(hook_cmd session-start)" 2>&1)"; RC=$?
+[ "$RC" = 0 ] && [ -z "$OUT" ] || fail session-old-install "expected silence beside an old install, got exit $RC: $OUT"
+copilot_session "$p"
+[ "$RC" = 0 ] && [ -z "$OUT" ] || fail session-old-install "expected silence under Copilot's variables, got exit $RC: $OUT"
+legacy_dir="$p/.claude-tracking"; mkdir -p "$legacy_dir"
+copilot_session "$p"
+[ "$RC" = 0 ] && [ -z "$OUT" ] || fail session-old-install-legacy "expected silence beside an old install with a legacy directory, got exit $RC: $OUT"
+mkdir -p "$p/.claude/hooks"; cp "$SESSION" "$p/.claude/hooks/"
+OUT="$(printf '{}' | CLAUDE_PROJECT_DIR="$p" bash "$p/.claude/hooks/session-start" 2>&1)"
+case "$OUT" in *TEAM-MODE-ACTIVE*bug_fix_v_2026-11-20*) ;; *) fail session-in-project "the in-project copy lost its session context: $OUT" ;; esac
 
 # 10. inbox due: only on a /team <task> prompt, only when the check says so
 # The team root (hooks, checks, manifest) is a directory of its own, "<project>.team",
@@ -301,7 +503,7 @@ cp "$ROOT/hooks/team-mode-prompt" "$ROOT/hooks/guard-command" "$ROOT/hooks/run-h
 OUT="$(printf '{"prompt":"hello"}' | env -u CLAUDE_PLUGIN_ROOT CLAUDE_PROJECT_DIR="$p" bash "$p/.claude/hooks/team-mode-prompt")"
 case "$OUT" in *TEAM-MODE-ACTIVE*bug_fix_i_2026-11-20*) ;; *) fail in-project-sticky "the in-project copy lost sticky mode: $OUT" ;; esac
 OUT="$(printf '{"tool_name":"Bash","tool_input":{"command":"git push --force"}}' | env -u CLAUDE_PLUGIN_ROOT CLAUDE_PROJECT_DIR="$p" bash "$p/.claude/hooks/guard-command" 2>&1)"
-case "$OUT" in *'"permissionDecision": "deny"'*) ;; *) fail in-project-guard "the in-project copy lost its guard: $OUT" ;; esac
+two_form_deny "$OUT" || fail in-project-guard "the in-project copy lost its guard: $OUT"
 OUT="$(printf '{"prompt":"/team fix the crash"}' | env -u CLAUDE_PLUGIN_ROOT CLAUDE_PROJECT_DIR="$p" bash "$p/.claude/hooks/team-mode-prompt")"
 case "$OUT" in *TEAM-OLD-INSTALL*'plugin'*'/dream-team:team-setup'*) ;; *) fail in-project-team "no instruction to move to the plugin on /team: $OUT" ;; esac
 
@@ -352,7 +554,7 @@ guard() { # CASE PROJECT COMMAND -> sets OUT and RC; COMMAND is raw text, encode
 expect_deny() { # CASE PROJECT COMMAND REASON-KEYWORD
   guard "$1" "$2" "$3"
   [ "$RC" = 0 ] || fail "$1" "exit $RC: $OUT"
-  case "$OUT" in *'"hookEventName": "PreToolUse"'*'"permissionDecision": "deny"'*) ;; *) fail "$1" "no deny for '$3': $OUT"; return ;; esac
+  two_form_deny "$OUT" || { fail "$1" "no deny for '$3': $OUT"; return; }
   case "$OUT" in *"$4"*) ;; *) fail "$1" "reason lacks '$4': $OUT" ;; esac
 }
 expect_silence() { # CASE PROJECT COMMAND
@@ -567,12 +769,50 @@ expect_deny toolchain-escapes-differs "$p" 'rm -rf "./tmp dir"/* && echo "a\c"' 
 # the launcher reaches the guard, and so does the command hooks.json registers
 p="$(project guard-launcher)"; marker "$p" bug_fix_k_2026-10-20 "5 Implement"; status "$p" bug_fix_k_2026-10-20 "# Status: k"
 OUT="$(printf '{"tool_name":"Bash","tool_input":{"command":"git push --force"}}' | CLAUDE_PROJECT_DIR="$p" bash "$LAUNCHER" guard-command 2>&1)"
-case "$OUT" in *'"permissionDecision": "deny"'*'force push'*) ;; *) fail guard-launcher "launcher output: $OUT" ;; esac
+two_form_deny "$OUT" 'force push' || fail guard-launcher "launcher output: $OUT"
 GUARD_CMD="$(sed -n 's/^[[:space:]]*"command": "\(.*guard-command\)",$/\1/p' "$ROOT/hooks/hooks.json" 2>/dev/null | head -1 | sed 's/\\"/"/g')"
 [ -n "$GUARD_CMD" ] || fail guard-hooks-json "no guard-command entry in hooks/hooks.json"
 team="$TMP/guard team root"; mkdir -p "$team/hooks"; cp "$ROOT/hooks/run-hook.cmd" "$GUARD" "$team/hooks/" 2>/dev/null
 OUT="$(cd "$p" && printf '{"tool_name":"Bash","tool_input":{"command":"git push --force"}}' | CLAUDE_PLUGIN_ROOT="$team" CLAUDE_PROJECT_DIR="$p" bash -c "$GUARD_CMD" 2>&1)"
-case "$OUT" in *'"permissionDecision": "deny"'*) ;; *) fail guard-hooks-json "hooks.json guard command under bash: $OUT" ;; esac
+two_form_deny "$OUT" || fail guard-hooks-json "hooks.json guard command under bash: $OUT"
+
+# GitHub Copilot: the project from COPILOT_PROJECT_DIR, CLAUDE_PROJECT_DIR
+# first when both are set, the same deny and the same exemption
+copilot_guard() { # PROJECT COMMAND [PLUGIN-ROOT] -> OUT, RC: the registered command, as Copilot runs it
+  OUT="$(cd "$1" && printf '{"tool_name":"Bash","tool_input":{"command":%s}}' "$(json_string "$2")" \
+    | env -u CLAUDE_PROJECT_DIR CLAUDE_PLUGIN_ROOT="${3:-$ROOT}" COPILOT_PLUGIN_ROOT="${3:-$ROOT}" COPILOT_PROJECT_DIR="$1" bash -c "$GUARD_CMD" 2>&1)"; RC=$?
+}
+p="$(project guard-copilot)"
+copilot_guard "$p" 'git push --force'
+[ "$RC" = 0 ] && [ -z "$OUT" ] || fail guard-copilot-no-marker "expected silence, got exit $RC: $OUT"
+marker "$p" bug_fix_c_2026-10-20 "5 Implement"; status "$p" bug_fix_c_2026-10-20 "# Status: c"
+copilot_guard "$p" 'git push --force'
+[ "$RC" = 0 ] && two_form_deny "$OUT" 'force push' || fail guard-copilot-deny "exit $RC: $OUT"
+OUT="$(cd "$p" && printf '{"tool_name":"Bash","tool_input":{"command":"git push --force"}}' \
+  | env -u CLAUDE_PROJECT_DIR -u COPILOT_PROJECT_DIR -u COPILOT_PLUGIN_ROOT CLAUDE_PLUGIN_ROOT="$ROOT" bash -c "$GUARD_CMD" 2>&1)"; RC=$?
+[ "$RC" = 0 ] && two_form_deny "$OUT" 'force push' || fail guard-without-copilot-env "no deny in both forms from the project directory: exit $RC: $OUT"
+elsewhere="$TMP/elsewhere"; mkdir -p "$elsewhere"
+OUT="$(cd "$elsewhere" && printf '{"tool_name":"Bash","tool_input":{"command":"git push --force"}}' | env -u CLAUDE_PROJECT_DIR COPILOT_PROJECT_DIR="$p" bash "$GUARD" 2>&1)"; RC=$?
+[ "$RC" = 0 ] && two_form_deny "$OUT" 'force push' || fail guard-copilot-project-dir "COPILOT_PROJECT_DIR not used as the project: exit $RC: $OUT"
+q="$(project guard-copilot-no-run)"
+OUT="$(cd "$elsewhere" && printf '{"tool_name":"Bash","tool_input":{"command":"git push --force"}}' | CLAUDE_PROJECT_DIR="$p" COPILOT_PROJECT_DIR="$q" bash "$GUARD" 2>&1)"; RC=$?
+[ "$RC" = 0 ] && two_form_deny "$OUT" 'force push' || fail guard-claude-dir-first "CLAUDE_PROJECT_DIR names the open run, yet no deny: exit $RC: $OUT"
+OUT="$(cd "$elsewhere" && printf '{"tool_name":"Bash","tool_input":{"command":"git push --force"}}' | CLAUDE_PROJECT_DIR="$q" COPILOT_PROJECT_DIR="$p" bash "$GUARD" 2>&1)"; RC=$?
+[ "$RC" = 0 ] && [ -z "$OUT" ] || fail guard-claude-dir-first-swapped "CLAUDE_PROJECT_DIR names a project without a run, expected silence: exit $RC: $OUT"
+toolchain "$p" '`rm -rf ./build/*`'
+copilot_guard "$p" 'rm -rf ./build/*'
+[ "$RC" = 0 ] && [ -z "$OUT" ] || fail guard-copilot-toolchain "expected silence, got exit $RC: $OUT"
+copilot_guard "$p" 'rm -rf ./out/*'
+[ "$RC" = 0 ] && two_form_deny "$OUT" 'recursive rm' || fail guard-copilot-toolchain-other "a command the row does not name was let through: exit $RC: $OUT"
+
+# GitHub Copilot denies the call when a pre-tool hook exits non-zero, so the
+# launcher fails open: a missing or crashing script exits 0 and prints nothing
+broken="$TMP/broken-root"; mkdir -p "$broken/hooks"; cp "$LAUNCHER" "$broken/hooks/"
+copilot_guard "$p" 'git push --force' "$broken"
+[ "$RC" = 0 ] && [ -z "$(printf '%s' "$OUT" | grep -v 'No such file')" ] || fail guard-failopen-missing "no script: expected exit 0, got exit $RC: $OUT"
+printf '#!/usr/bin/env bash\nexit 3\n' > "$broken/hooks/guard-command"
+copilot_guard "$p" 'git push --force' "$broken"
+[ "$RC" = 0 ] && [ -z "$OUT" ] || fail guard-failopen-crash "failing script: expected exit 0 and silence, got exit $RC: $OUT"
 
 [ "$fails" -eq 0 ] && echo "hook: ok"
 exit $(( fails > 0 ))

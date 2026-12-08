@@ -1,6 +1,6 @@
-# hooks/team-mode-prompt and hooks/guard-command are bash scripts and
-# hooks/run-hook.cmd is a cmd/sh polyglot: a CRLF checkout breaks them, and
-# with them sticky team mode and the guard. Pin LF
+# hooks/team-mode-prompt, hooks/session-start and hooks/guard-command are
+# bash scripts and hooks/run-hook.cmd is a cmd/sh polyglot: a CRLF checkout
+# breaks them, and with them sticky team mode and the guard. Pin LF
 # so a clone matches what was committed, on machines with core.autocrlf=true.
 # tools/migrate-tracking.sh is run through bash by Claude Code the same way
 # and gets the same pin.
@@ -9,6 +9,7 @@
 # endings on every other file of the repository.
 hooks/run-hook.cmd text eol=lf
 hooks/team-mode-prompt text eol=lf
+hooks/session-start text eol=lf
 hooks/guard-command text eol=lf
 tools/migrate-tracking.sh text eol=lf
 tools/normalize-status.sh text eol=lf

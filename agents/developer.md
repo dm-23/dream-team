@@ -1,10 +1,10 @@
 ---
 name: developer
 description: Implements exactly one assigned task in the Dream Team /team workflow after an explicit handoff; never used outside /team. Writes production code only; may run the project's formatter and compile/build check on its own changes; never runs tests and never writes tests.
-tools: Read, Write, Edit, Grep, Glob, Bash
-model: inherit
+tools: Read, Write, Edit, Grep, Glob, Bash, execute
 experimental:
   cacheTtl: 1h
+user-invocable: false
 ---
 
 **Team root.** `{team}` stands for the team root, the directory that holds `team-manifest.json`: `${CLAUDE_PLUGIN_ROOT}`. If that name reads as an unexpanded variable, the team root is the one given in your prompt. Double-quote a team path in a shell command. Under `.dream-team-tracking/` write `{team}/…` as it stands, never the resolved path.

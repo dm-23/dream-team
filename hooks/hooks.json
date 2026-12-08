@@ -1,4 +1,5 @@
 {
+  "description": "Dream Team: sticky team mode and the destructive-command guard. UserPromptSubmit carries the run on every prompt in Claude Code and, by its changelog, in the GitHub Copilot CLI 1.0.65 or later; SessionStart announces the run when a session starts, in every client; PreToolUse on Bash denies destructive shell commands while a run is open.",
   "hooks": {
     "UserPromptSubmit": [
       {
@@ -6,9 +7,24 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" team-mode-prompt",
+            "powershell": "& \"$env:CLAUDE_PLUGIN_ROOT/hooks/run-hook.cmd\" team-mode-prompt",
             "shell": "bash",
             "timeout": 10,
             "async": false,
+            "statusMessage": "Checking team mode"
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" session-start",
+            "powershell": "& \"$env:CLAUDE_PLUGIN_ROOT/hooks/run-hook.cmd\" session-start",
+            "shell": "bash",
+            "timeout": 10,
             "statusMessage": "Checking team mode"
           }
         ]
@@ -21,6 +37,7 @@
           {
             "type": "command",
             "command": "\"${CLAUDE_PLUGIN_ROOT}/hooks/run-hook.cmd\" guard-command",
+            "powershell": "& \"$env:CLAUDE_PLUGIN_ROOT/hooks/run-hook.cmd\" guard-command",
             "shell": "bash",
             "timeout": 10,
             "statusMessage": "Dream Team guard"

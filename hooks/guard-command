@@ -37,11 +37,14 @@
 # plain mistakes of an agent, and is no sandbox.
 #
 # Exit 0 with no output = allowed. The hook must never break a session, so
-# every failure path is silent.
+# every failure path is silent and also exits 0: GitHub Copilot denies the
+# call when a pre-tool hook exits non-zero. The deny always carries
+# hookSpecificOutput for Claude Code and the top-level permissionDecision for
+# GitHub Copilot, without client detection.
 
 set -uo pipefail
 
-PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}"
+PROJECT_DIR="${CLAUDE_PROJECT_DIR:-${COPILOT_PROJECT_DIR:-$PWD}}"
 MARKER="${PROJECT_DIR}/.dream-team-tracking/.team-mode"
 TOOLCHAIN="${PROJECT_DIR}/.claude/knowledge/TOOLCHAIN.md"
 
@@ -223,5 +226,6 @@ if [ -f "$TOOLCHAIN" ]; then
   done < "$TOOLCHAIN" 2>/dev/null
 fi
 
-printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "PreToolUse",\n    "permissionDecision": "deny",\n    "permissionDecisionReason": "%s"\n  }\n}\n' "$(escape_for_json "$reason")"
+why="$(escape_for_json "$reason")"
+printf '{"permissionDecision":"deny","permissionDecisionReason":"%s","hookSpecificOutput":{"hookEventName":"PreToolUse","permissionDecision":"deny","permissionDecisionReason":"%s"}}\n' "$why" "$why"
 exit 0

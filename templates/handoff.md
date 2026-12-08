@@ -8,6 +8,7 @@
 - mode/phase: {wide | targeted | questions | solution | diagnosis | ux-audit | brief | audit | batch-review | final-review | diagnose | verify | amendment | retire | review | final-pass | approach | blocked | n/a}
 - lens (brainstorm only): {minimalism | risk | reuse}
 - language: {answer in this language}
+- team root: {the team root as an absolute path, resolved once per session; every `{team}/…` path of the role prompt is under it, and nothing is ever written into it}
 - knowledge dir: .claude/knowledge (read the files your role prompt names; do not read others unless needed)
 - tracking dir: .dream-team-tracking/{context_id}
 - baseline: commit {short-sha}; pre-existing uncommitted files: {none | list}

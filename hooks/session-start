@@ -1,0 +1,138 @@
+#!/usr/bin/env bash
+# Dream Team — SessionStart hook for GitHub Copilot (VS Code and the CLI).
+#
+# While the marker file .dream-team-tracking/.team-mode exists, a new session
+# is told that a run is open and how to continue it, or - when the run's
+# status.md is closed - that a run just closed and the session's messages
+# are feedback on it (TEAM-MODE-CLOSED, triaged by references/follow-up.md).
+# A marker whose status.md is missing is reported as stale (TEAM-MODE-STALE).
+# The Copilot CLI adds a prompt hook's context on every prompt only from
+# 1.0.65 on, and VS Code is not known to, so this runs once per session in
+# every Copilot client: where no prompt hook speaks, the orchestrator keeps
+# the run inside the session itself, and /team resume picks it up after a
+# compaction. While the run state sits in the
+# legacy directory .claude-tracking/ (pre-4.0.0), the session is told so as
+# well, marker or no marker.
+#
+# Output: one JSON object carrying the same text twice -- additionalContext
+# for the Copilot CLI, hookSpecificOutput.additionalContext for VS Code. Exit
+# 0 with no output = nothing to say. The hook must never break a session, so
+# every failure path is silent.
+#
+# Claude Code consumes the nested context too; UserPromptSubmit
+# (team-mode-prompt) then carries the run on every prompt there.
+# No client detection is needed to emit both context formats.
+
+set -uo pipefail
+
+[ -t 0 ] || cat >/dev/null 2>&1 || true
+
+PROJECT_DIR="${CLAUDE_PROJECT_DIR:-${COPILOT_PROJECT_DIR:-$PWD}}"
+MARKER="$PROJECT_DIR/.dream-team-tracking/.team-mode"
+LEGACY="$PROJECT_DIR/.claude-tracking"
+# $0 is a Windows path with backslashes when cmd.exe runs run-hook.cmd.
+case "$0" in */*|*\\*) hook_dir="${0%[/\\]*}" ;; *) hook_dir=. ;; esac
+TEAM_ROOT="$(cd "$hook_dir/.." 2>/dev/null && pwd)"
+# An old in-project install (the team cloned or copied into .claude/) still has
+# its own hooks wired in the project; run from the plugin, this hook stays
+# silent beside it, as hooks/guard-command does. This block is the one
+# departure from the fork's script: removing it, and the case
+# session-old-install of checks/verify-hook.sh, restores the fork's behaviour.
+if [ -f "${PROJECT_DIR}/.claude/team-manifest.json" ] && ! [ "$TEAM_ROOT" -ef "${PROJECT_DIR}/.claude" ]; then exit 0; fi
+
+# Reads and tests stay inside the shell: where starting a process is slow
+# (Git Bash on Windows) each one costs more than the work itself.
+
+# read_field KEY VAR: sets VAR to the value of the marker's first KEY= line,
+# carriage returns removed; empty when there is none.
+read_field() {
+  local line value=""
+  while IFS= read -r line || [ -n "$line" ]; do
+    case "$line" in "$1="*) value="${line#"$1="}"; break ;; esac
+  done 2>/dev/null < "$MARKER"
+  printf -v "$2" '%s' "${value//$'\r'/}"
+}
+
+# escape_for_json VAR TEXT: sets VAR to TEXT escaped for a JSON string.
+escape_for_json() {
+  local s="$2"
+  s="${s//\\/\\\\}"
+  s="${s//\"/\\\"}"
+  s="${s//$'\n'/\\n}"
+  s="${s//$'\r'/\\r}"
+  s="${s//$'\t'/\\t}"
+  printf -v "$1" '%s' "$s"
+}
+
+escape_for_json TEAM_ROOT_JSON "$TEAM_ROOT"
+context=""
+
+if [ -d "$LEGACY" ]; then
+  context="${context}<TEAM-LEGACY-STATE>\n"
+  context="${context}This project's run state is still in the legacy directory .claude-tracking/, which teams before 4.0.0 used. /team starts no run and resumes none until it is moved: run /team-setup, which shows a dry run of the migration script and moves the state when its dry run is clean. /team stop and /team status still work. If a TEAM-MODE-ACTIVE block follows, do not continue that run: ask for /team stop, then /team-setup.\n"
+  context="${context}</TEAM-LEGACY-STATE>\n"
+fi
+
+if [ -f "$MARKER" ]; then
+  read_field context_id context_id
+  read_field workflow workflow
+  read_field phase phase
+  [ -n "$workflow" ] || workflow="unknown"
+  [ -n "$phase" ] || phase="unknown"
+  run_state=""
+  if [ -n "$context_id" ]; then
+    status_file="$PROJECT_DIR/.dream-team-tracking/${context_id}/status.md"
+    if [ ! -f "$status_file" ]; then
+      run_state="missing"
+    else
+      # The status.md decides, as in team-mode-prompt: a closing mark of 4.x
+      # or an older prose closing anywhere in its first line.
+      first=""
+      { IFS= read -r first; } 2>/dev/null < "$status_file"
+      case "${first//$'\r'/}" in
+        *'[DONE]'*|*$'[DONE \342\200\224'*|*'Complete —'*) run_state="closed" ;;
+      esac
+    fi
+  fi
+  if [ "$run_state" = "missing" ]; then
+    escape_for_json cid "$context_id"
+    context="${context}<TEAM-MODE-STALE>\n"
+    context="${context}The marker .dream-team-tracking/.team-mode names run ${cid}, whose status.md is missing. The run is not open. Delete the marker with the shell command rm -f .dream-team-tracking/.team-mode, say so in one line, and treat the user's messages in this session as standalone requests.\n"
+    context="${context}</TEAM-MODE-STALE>"
+  elif [ "$run_state" = "closed" ]; then
+    # A closed run keeps its marker so the next session hears feedback on it.
+    read_field closed closed_on;           [ -n "$closed_on" ]   || closed_on="unknown"
+    read_field result result;              [ -n "$result" ]      || result="unknown"
+    read_field verify_open verify_open;    [ -n "$verify_open" ] || verify_open="0"
+    read_field parent parent
+    escape_for_json cid "$context_id"
+    escape_for_json closed_on "$closed_on"; escape_for_json result "$result"
+    escape_for_json verify_open "$verify_open"
+    parent_clause=""
+    if [ -n "$parent" ]; then
+      escape_for_json parent "$parent"
+      parent_clause="; parent ${parent}"
+    fi
+    context="${context}<TEAM-MODE-CLOSED>\n"
+    context="${context}Run ${cid} closed ${closed_on} with result ${result}; ${verify_open} Verify by hand lines open${parent_clause}. The run is not open, but this session's messages arrive in its project right after it: treat them as feedback on that run, not as standalone requests.\n"
+    context="${context}1. Read ${TEAM_ROOT_JSON}/skills/team/SKILL.md and act as the orchestrator it describes; the team root is ${TEAM_ROOT_JSON}. 2. Read .dream-team-tracking/${cid}/status.md and ${TEAM_ROOT_JSON}/skills/team/references/follow-up.md, and follow follow-up.md: it says which messages update the closed run, which open a linked run, which start a new task, and which are not about the run at all. 3. Stay in the orchestrator role. If the marker lacks a state=closed line, rewrite it to the closed form that ${TEAM_ROOT_JSON}/skills/team/references/closing.md gives before anything else.\n"
+    context="${context}Handle directly, without the workflow: a slash command, a request to stop team mode (delete .dream-team-tracking/.team-mode, confirm in one line), and questions about the run's own status.\n"
+    context="${context}</TEAM-MODE-CLOSED>"
+  elif [ -n "$context_id" ]; then
+    escape_for_json context_id "$context_id"
+    escape_for_json workflow "$workflow"
+    escape_for_json phase "$phase"
+    context="${context}<TEAM-MODE-ACTIVE>\n"
+    context="${context}Dream Team mode is ON for this project. Run: ${context_id}. Workflow: ${workflow}. Last recorded phase: ${phase}.\n"
+    context="${context}Treat the user's messages in this session as input to that run, not as standalone requests.\n"
+    context="${context}1. Read ${TEAM_ROOT_JSON}/skills/team/SKILL.md and act as the orchestrator it describes (the team root is ${TEAM_ROOT_JSON}), then read .dream-team-tracking/${context_id}/status.md before answering.\n"
+    context="${context}2. Continue the existing run from its first unchecked phase. Never restart it and never open a second run in parallel.\n"
+    context="${context}3. Stay in the orchestrator role: no production code, no tests, no build or test commands of your own — those belong to the Developer, Tester and Reviewer subagents.\n"
+    context="${context}Handle directly, without the workflow: a slash command, a request to stop or pause team mode (delete .dream-team-tracking/.team-mode, confirm in one line), and questions about the run's own status.\n"
+    context="${context}</TEAM-MODE-ACTIVE>"
+  fi
+fi
+
+[ -n "$context" ] || exit 0
+
+printf '{"additionalContext":"%s","hookSpecificOutput":{"hookEventName":"SessionStart","additionalContext":"%s"}}\n' "$context" "$context"

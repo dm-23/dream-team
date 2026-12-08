@@ -2,6 +2,8 @@
 
 Written by `/team-setup` on {DATE}. Describes **this machine**, not this repository. Rewritten on every `/team-setup` run — never edit by hand.
 
+Client: {claude-code | copilot-cli | vscode} — the client `/team-setup` ran in. What is listed below was detected in that client; a setup run in another client rewrites this file.
+
 Everything here is optional. The team produces the same work with none of it. A capability is an accelerator, never a prerequisite, and no agent may tell the user that something was impossible because a capability was absent.
 
 ## Available here
@@ -16,7 +18,7 @@ Everything here is optional. The team produces the same work with none of it. A 
 
 | Capability | Would be provided by | Install (only with the user's agreement) |
 |------------|----------------------|------------------------------------------|
-| {capability} | {plugin name} | {install command from the manifest} |
+| {capability} | {plugin name} | {the entry's line for this client from the manifest: install, installCli or installVscode} |
 
 ## How to use a capability
 

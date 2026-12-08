@@ -34,10 +34,24 @@
 # because the harness runs this hook on every submitted prompt. Exit 0 with no
 # output = nothing to say. The hook must never break a session, so every
 # failure path is silent.
+#
+# GitHub Copilot runs this hook too, on its matching prompt event. The
+# Copilot CLI puts a prompt hook's additionalContext into the model's prompt
+# from 1.0.65 on; an older CLI drops it, and the VS Code Copilot harness is
+# not known to read it, so the session-start hook still announces the run once
+# per session in every Copilot client. Copilot is recognised by the COPILOT_*
+# variables it sets for every plugin hook, and there the context is printed
+# twice, top-level for the CLI and nested as Claude Code reads it. Claude
+# Code gets the nested form alone, exactly as before.
 
 set -uo pipefail
 
-PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}"
+copilot=0
+if [ -n "${COPILOT_PROJECT_DIR:-}" ] || [ -n "${COPILOT_PLUGIN_ROOT:-}" ]; then
+  copilot=1
+fi
+
+PROJECT_DIR="${CLAUDE_PROJECT_DIR:-${COPILOT_PROJECT_DIR:-$PWD}}"
 TRACKING="${PROJECT_DIR}/.dream-team-tracking"
 MARKER="${TRACKING}/.team-mode"
 LEGACY="${PROJECT_DIR}/.claude-tracking"
@@ -66,7 +80,11 @@ read_field() {
 }
 
 emit() {
-  printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "UserPromptSubmit",\n    "additionalContext": "%s"\n  },\n  "suppressOutput": true\n}\n' "$1"
+  if [ "$copilot" -eq 1 ]; then
+    printf '{"additionalContext":"%s","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s"}}\n' "$1" "$1"
+  else
+    printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "UserPromptSubmit",\n    "additionalContext": "%s"\n  },\n  "suppressOutput": true\n}\n' "$1"
+  fi
 }
 
 # The team root is the directory that holds team-manifest.json: the plugin's

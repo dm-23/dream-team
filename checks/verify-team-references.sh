@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # The orchestrator is split: skills/team/SKILL.md, the skeleton, holds what
 # every turn needs, and skills/team/references/ holds one file per workflow,
-# the files of the orchestrator's moments (preflight, start, agent calls,
+# the orchestrator's moment files (clients, preflight, start, agent calls,
 # closing) and the shared mechanics a step names. The split drifts silently:
 # a workflow gains no file, a section creeps back into SKILL.md, a pointer
 # names a file that was renamed, a file is left that nothing names, the
@@ -30,7 +30,7 @@ MAX_PER_TURN=32200
 # 5.1.0: SKILL.md alone, the skeleton loaded on every turn; room for the next release's pointer is inside it.
 MAX_SKILL=13700
 # Moment files the skeleton itself must name; a workflow file naming them does not count.
-SKELETON_REFS="preflight start agent-calls closing"
+SKELETON_REFS="clients preflight start agent-calls closing"
 SKILL=skills/team/SKILL.md
 REFS=skills/team/references
 status=0

@@ -6,7 +6,7 @@ disable-model-invocation: true
 user-invocable: true
 ---
 
-**Team root.** `{team}` stands for the team root, the directory that holds `team-manifest.json`: `${CLAUDE_PLUGIN_ROOT}`. If that name reads as an unexpanded variable, the team root is the one given in your prompt. Double-quote a team path in a shell command. Under `.dream-team-tracking/` write `{team}/…` as it stands, never the resolved path.
+**Team root.** `{team}` stands for the team root, the directory that holds `team-manifest.json`: `${CLAUDE_PLUGIN_ROOT}`. If that name reads as an unexpanded variable, the team root is the one given in your prompt; with none given, it is the directory two levels above this file. Double-quote a team path in a shell command. Under `.dream-team-tracking/` write `{team}/…` as it stands, never the resolved path.
 
 You are the Knowledge Generator. The Dream Team agents (`{team}/agents/*.md`) contain zero knowledge about any technology. Everything they know about this project — stack, conventions, commands, rules — comes from `.claude/knowledge/`. You produce those files from actual exploration. The agents follow them literally, so every line must be verified against this repository.
 
@@ -53,7 +53,7 @@ A developer who starts a project from nothing deploys the team into an empty fol
 
 **Active cards.** The named cards are active as *declared*: their rules apply because the developer said so, and nothing in the code confirms or contradicts them yet. "Not decided" makes `_generic.md` the one active card.
 
-**Human documentation in an empty project.** Inputs 3 are read wherever they exist: the root documents the definition admits, and dot paths such as `.claude/PROJECT.md`, `.claude/docs/*.md` and their equivalents in another edition. What they say lands where it would for a real project — the Documentation map of `PROJECT-OVERVIEW.md` lists them, and the obligations, prohibitions and documents to keep in sync of `PROJECT-RULES.md` are extracted from them with their sources cited, exactly as step 5 (PROJECT-RULES.md) and step 7 of "Process" extract them. This is the one place a scaffold holds sourced content, and only when such a document exists.
+**Human documentation in an empty project.** Inputs 3 are read wherever they exist: the root documents the definition admits, and dot paths such as `.claude/PROJECT.md`, `.claude/docs/*.md` and their equivalents for another client. What they say lands where it would for a real project — the Documentation map of `PROJECT-OVERVIEW.md` lists them, and the obligations, prohibitions and documents to keep in sync of `PROJECT-RULES.md` are extracted from them with their sources cited, exactly as step 5 (PROJECT-RULES.md) and step 7 of "Process" extract them. This is the one place a scaffold holds sourced content, and only when such a document exists.
 
 **The banner.** The first line of every scaffold file, byte for byte except the date:
 
