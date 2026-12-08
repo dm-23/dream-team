@@ -53,6 +53,33 @@ Checks the team may not run — from the tasks' `Verify by hand` lines and the R
 
 - {none | task or batch — what to run or look at — what to expect}
 
+## Review report
+
+The lines of the Reviewer's review report — the block that carries `Verdict:` — that the final pass and the close need, copied verbatim when that call returns (not the change-reviewer's: its findings live in `reports/review-findings*.md`).
+
+- Starts as `no review yet`.
+- Only a Reviewer report that carries `Verdict:` writes here. A `mode: diagnose` return and a verification of review comments leave the section unchanged and do not count as a Reviewer call for the fallback below; their `Critical zone: <paths> | none` line means something else.
+- Each Reviewer review report replaces `Verdict`, `Fail-before`, `Critical zone`, `Critical zones`, `Change set`, `Toolchain` and `Latest advisory`: the newest report's line, or no line when that report carries none. A Reviewer pass inside the final pass (after its vote rework or a gate fix) leaves `Latest advisory` as it is; its advisory items still join `advisory`.
+- `pre-existing`, `advisory` and `After commit` accumulate, each item once, in the order the reports gave.
+- A verdict the Verifier rewrites (`rework.md`) replaces `Verdict`, and the findings it downgrades join `advisory` and `Latest advisory`.
+- An `advisory` item the final-pass gate sent for a fix leaves `advisory` when the next Reviewer pass approves.
+- A line the report does not carry is not written; no value is invented.
+- The final pass's critical-zone test and the final report's critical-zone paths read only the `Critical zone:` field.
+- The final pass and the close read these lines here, in the turn they act, never from memory. The final pass takes its `advisory` items only from `Latest advisory`, the approving report's own, repeated ones included.
+- When the section is missing, or still reads `no review yet` while `## Call log` logs a Reviewer review call or the phase checklist shows Review checked: copy the lines from a Reviewer review report whose full text is in context and say so in Process notes; otherwise the final report says the Reviewer lines are unavailable.
+- Analyze, Docs and Review Changes make no Reviewer review call and leave the section as it is.
+
+- Verdict: {the report's line | no review yet}
+- Fail-before: {the report's line}   (only when the report carries it)
+- pre-existing: {items | none}
+- advisory: {items, each with its location | none}   (every report's items, each once; the run's report names them all)
+- Latest advisory: {the items the newest report before the final pass gave, each with its location | none}
+- After commit: {items | none}
+- Critical zone: {the matched paths} — reviewer fixed nothing   (only when the report carries a `Critical zone:` line)
+- Critical zones: section missing in PROJECT-RULES.md   (only when the report carries that line; it is not a critical zone)
+- Change set: {the report's line}   (only when the report carries it)
+- Toolchain: {the report's line}   (only when the report carries it)
+
 ## Review findings kept
 
 - {none | F-n · path:line · issue | A<n> · path:line · issue | F-n · path:line · issue — decision kept}
@@ -62,6 +89,12 @@ Checks the team may not run — from the tasks' `Verify by hand` lines and the R
 Commands from `TOOLCHAIN.md → Operations` run during this run, and the ResearcherExplorer's `## Commands run` lines, one line each: who ran it, the command verbatim, the exit code, one line of output or the capture file under `run/`.
 
 - {none}
+
+## Call log
+
+One line per Agent call, in the order the calls returned, written when the call returns. The duration, the tokens and the tool uses are copied from the usage figures the call's result carries; a figure the result does not carry is written `n/a`, never estimated. Calls launched in parallel get one line each. A status.md without this section gains it at the next call; earlier calls are not reconstructed.
+
+- {none | {role[:mode or lens]} — {phase or task} — model {the tier passed | inherit} — {duration} — {N} tokens — {M} tool uses}
 
 ## Process notes (deviations from SKILL.md)
 
@@ -81,5 +114,5 @@ Lessons about the team itself found in this run, in the entry format of `{team}/
 <!--
 Closing rule: when the run completes, replace the FIRST line of this file with
 `[DONE] YYYY-MM-DD — {one-line result}`, fill the `Closed:` field, and close the
-marker (state=closed) as the team skill's "Sticky team mode" says.
+marker (state=closed) as the team skill's `references/closing.md` says.
 -->

@@ -3,3 +3,11 @@ id	version	outcome	note
 nmm-20261109-1	4.8.0	adopted	plan-auditor: one shared validator for a rule checked in two layers
 nmm-20261109-2	4.8.0	adopted	advisor: shortcuts that disqualify a minimum
 nmm-20261109-3	4.8.0	adopted	reviewer and researcher-explorer: cited ranges re-read
+dream-team-20261201-1	5.0.1	adopted	orchestrator: Analyze may split research into an inventory pass and per-area passes
+dream-team-20261201-2	5.0.1	adopted	orchestrator: a gate fix that adds behaviour gets a Tester call before the Reviewer pass
+dream-team-20261202-1	5.0.1	adopted	orchestrator: a task for a file nothing runs names only reading as its check
+dream-team-20261202-2	5.0.1	adopted	orchestrator: a gate fix that rewrites verbatim-checked text asks to waive or edit that criterion
+dream-team-20261205-1	5.0.1	adopted	developer: the report block and Status are written to the task file before the final message
+dream-team-20261206-1	5.0.1	adopted	architect: a dictated document sentence carries the path:line it was checked against
+dream-team-20261206-2	5.0.1	adopted	architect: a measurement after the documentation gets a step that updates it
+dream-team-20261206-3	5.0.1	adopted	orchestrator: gate-fix criteria ask no more than the finding's Required change

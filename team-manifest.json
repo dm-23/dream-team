@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "team": {
     "name": "dream-team",
-    "version": "5.0.0",
-    "description": "Stack-agnostic multi-agent development team for Claude Code. Invoke with /team <task>."
+    "version": "5.2.0",
+    "description": "Stack-agnostic multi-agent development team, one plugin for Claude Code and GitHub Copilot. Invoke with /team <task>."
   },
   "agents": [
     "brainstorm",
@@ -25,8 +25,13 @@
     "team-setup"
   ],
   "modelRouting": {
-    "_comment": "The model for each Agent call: the cell for its workflow and call (by the task's Complexity where the cell is low/medium/high), one tier up when the orchestrator judged the run hard, then raised to the role's floor and capped at the session model; the ceiling wins over the floor. ceiling = the session model, passed by omitting model, which is why every agent file declares model: inherit. A call key's suffix marks a second kind of call to one role (researcher-explorer:wide = the wide research pass, reviewer:final = the review of the whole diff, reviewer:diagnose = the diagnosis a linked run opens with after a developer reports a defect in a closed run, and the verification of review comments and complaints about delivered code, skills/team/references/review-comments.md); its floor is the role's. Layout is read line by line: each workflow opens on its own line, one call per line, a low/medium/high object inline. Bug Fix, Small Change and Quick Fix carry a tester cell for the test a fix sometimes needs; full_feature carries a doc-writer cell for its documentation-only tasks. The change-reviewer call is the independent review of a finished change: the whole of Review Changes, and the final pass of a code-changing run (skills/team/references/final-pass.md).",
+    "_comment": "The model for each Agent call: the cell for its workflow and call (by the task's Complexity where the cell is low/medium/high), one tier up when the orchestrator judged the run hard (never for a researcher-explorer call: it searches, the roles that read its report decide), then raised to the role's floor and capped at the session model; the ceiling wins over the floor. ceiling = the session model, passed by omitting model, which is why no agent file names a model. A call key's suffix marks a second kind of call to one role (researcher-explorer:wide = the wide research pass, reviewer:final = the review of the whole diff, reviewer:diagnose = the diagnosis a linked run opens with after a developer reports a defect in a closed run, and the verification of review comments and complaints about delivered code, skills/team/references/review-comments.md); its floor is the role's. Layout is read line by line: each workflow opens on its own line, one call per line, a low/medium/high object inline. Bug Fix, Small Change and Quick Fix carry a tester cell for the test a fix sometimes needs; full_feature carries a doc-writer cell for its documentation-only tasks. The change-reviewer call is the independent review of a finished change: the whole of Review Changes, and the final pass of a code-changing run (skills/team/references/final-pass.md).",
     "tiers": ["haiku", "sonnet", "opus", "fable"],
+    "clients": {
+      "_comment": "The value passed as the model parameter of a subagent call for each tier, per client. Claude Code takes a model alias; GitHub Copilot (the CLI task tool and the VS Code subagent tool) takes a model ID from its own catalogue. When the client rejects the value, the call is retried without model (the session model) and the fallback is recorded in Process notes. Update the copilot IDs here when the catalogue changes.",
+      "claude-code": { "haiku": "haiku", "sonnet": "sonnet", "opus": "opus", "fable": "fable" },
+      "copilot": { "haiku": "claude-haiku-4.5", "sonnet": "claude-sonnet-5", "opus": "claude-opus-5.5", "fable": "claude-fable-5" }
+    },
     "floors": {
       "brainstorm": "opus",
       "advisor": "opus",
@@ -179,7 +184,7 @@
     "dir": ".dream-team-tracking",
     "legacyDir": ".claude-tracking",
     "migration": "tools/migrate-tracking.sh",
-    "_comment": "Run state shared by every edition of the team. Teams before 4.0.0 kept it in legacyDir; tools/migrate-tracking.sh moves it, run by /team-setup when its dry run is clean."
+    "_comment": "Run state shared by every client. Teams before 4.0.0 kept it in legacyDir; tools/migrate-tracking.sh moves it, run by /team-setup when its dry run is clean."
   },
   "amendments": {
     "file": ".dream-team-tracking/team-amendments.md",
@@ -192,7 +197,9 @@
   "update": {
     "repository": "https://github.com/dm-23/dream-team",
     "command": "/plugin update dream-team@dream-team",
-    "_comment": "The team is installed as a plugin and updated by the plugin mechanism; /team-setup contacts no network and only names this command."
+    "copilot-cli": "copilot plugin marketplace update dream-team, then copilot plugin update dream-team@dream-team",
+    "vscode": "Chat: Update Plugins from the Command Palette, or the refresh icon on the Plugins page of the Agent Customizations editor; automatic while extensions.autoUpdate is on",
+    "_comment": "The team is installed as a plugin and updated by the plugin mechanism; /team-setup contacts no network and only names the way to update: command in Claude Code, the text of copilot-cli or vscode in those clients, shown and never run."
   },
   "setup": {
     "record": ".dream-team-tracking/.setup",
@@ -209,11 +216,16 @@
     "launcher": "hooks/run-hook.cmd",
     "events": [
       "UserPromptSubmit",
+      "SessionStart",
       "PreToolUse"
     ],
+    "minClientVersions": {
+      "copilot-cli": "1.0.65",
+      "_comment": "Copilot CLI: plugin hooks receive CLAUDE_PLUGIN_ROOT from 1.0.26, a failing pre-tool hook denies the call from 1.0.57 (which is why the launcher always exits 0), and a prompt hook's additionalContext reaches the model from 1.0.65. Below 1.0.26 the hooks do not start on Windows; between 1.0.26 and 1.0.65 sticky mode works once per session only."
+    },
     "marker": ".dream-team-tracking/.team-mode",
     "purpose": "Sticky team mode: while the marker file says state=open, every user prompt is routed back through the /team orchestrator, surviving model switches, pauses, compaction and restarts; while it says state=closed, every prompt is triaged as feedback on the run that just closed (skills/team/references/follow-up.md); the guard denies destructive shell commands only while a run is open, except commands listed verbatim in TOOLCHAIN.md.",
-    "requires": "a bash shell (Git Bash or WSL on Windows); without one both hooks exit quietly: sticky mode is unavailable and the guard denies nothing"
+    "requires": "a bash shell (Git Bash or WSL on Windows); without one every hook exits quietly: sticky mode is unavailable and the guard denies nothing"
   },
   "templates": {
     "dir": "{team}/templates",
@@ -233,6 +245,7 @@
   ],
   "pluginPolicy": {
     "consent": "Every plugin in this list is optional and is installed only after the user agrees to that specific plugin. /team-setup reports what is missing and asks once, in one multi-select, which of the missing ones to install. /team and the subagents never install, enable or disable a plugin.",
+    "clients": "install is the Claude Code command. In GitHub Copilot (the CLI and VS Code) nothing is installed by setup: it shows installCli or installVscode for the client in use and the user sets the server up. An entry with a clients list exists only in those clients; elsewhere it is neither detected nor offered.",
     "degradation": "The team must produce the same quality of work with none of these installed. A capability is an accelerator, never a prerequisite. An agent that cannot see a capability proceeds without it and never tells the user something was impossible because a plugin was absent.",
     "brokering": "Subagents run with the tool list in their own frontmatter, which does not include tools contributed by plugins. By default the orchestrator uses a capability itself and passes the result into the handoff. A team owner who wants an agent to call a capability directly must add that capability's tools to the agent's frontmatter; /team-setup reports which agents would need that and never edits them.",
     "verification": "Install identifiers below were confirmed against the official marketplace listing and the vendors' own installation instructions in September 2026. Re-check before relying on one; /team-setup reports what is actually installed rather than trusting this file."
@@ -244,6 +257,8 @@
       "marketplace": "claude-plugins-official",
       "install": "/plugin install context7@claude-plugins-official",
       "alternativeInstall": "claude mcp add --scope user context7 -- npx -y @upstash/context7-mcp",
+      "installCli": "In the Copilot CLI: /mcp add, name context7, type Local, command npx -y @upstash/context7-mcp",
+      "installVscode": "Command Palette: MCP: Add Server, NPM Package, @upstash/context7-mcp",
       "required": false,
       "consent": "ask",
       "detect": "a tool whose name contains \"context7\"",
@@ -257,6 +272,7 @@
       "name": "claude-mem",
       "marketplace": "thedotmack/claude-mem",
       "install": "/plugin marketplace add thedotmack/claude-mem, then /plugin install claude-mem",
+      "clients": ["claude-code"],
       "required": false,
       "consent": "ask",
       "detect": "a tool or command whose name contains \"mem\", contributed by this plugin",
@@ -270,6 +286,7 @@
       "name": "claude-md-management",
       "marketplace": "claude-plugins-official",
       "install": "/plugin install claude-md-management@claude-plugins-official",
+      "clients": ["claude-code"],
       "required": false,
       "consent": "ask",
       "detect": "a command for revising the project instruction file, contributed by this plugin",
@@ -283,6 +300,8 @@
       "name": "chrome-devtools-mcp",
       "marketplace": "claude-plugins-official",
       "install": "/plugin install chrome-devtools-mcp@claude-plugins-official",
+      "installCli": "In the Copilot CLI: /mcp add, name chrome-devtools, type Local, command npx -y chrome-devtools-mcp@latest",
+      "installVscode": "Command Palette: MCP: Add Server, NPM Package, chrome-devtools-mcp@latest",
       "required": false,
       "consent": "ask",
       "detect": "a tool for navigating, inspecting or screenshotting a live browser page",
@@ -296,6 +315,8 @@
       "name": "playwright",
       "marketplace": "(not published as a marketplace plugin as of September 2026)",
       "install": "claude mcp add playwright -- npx @playwright/mcp@latest",
+      "installCli": "In the Copilot CLI: /mcp add, name playwright, type Local, command npx -y @playwright/mcp@latest",
+      "installVscode": "Command Palette: MCP: Add Server, NPM Package, @playwright/mcp@latest",
       "required": false,
       "consent": "ask",
       "detect": "a tool for driving a browser through structured page data",
@@ -313,7 +334,6 @@
     "manifestBudgets": "bash checks/verify-manifest-budgets.sh",
     "roleConsistency": "bash checks/verify-role-consistency.sh",
     "textEncoding": "bash checks/verify-text-encoding.sh",
-    "copilotPort": "bash copilot/check.sh",
     "migrateTracking": "bash checks/verify-migrate-tracking.sh",
     "normalizeStatus": "bash checks/verify-normalize-status.sh",
     "hook": "bash checks/verify-hook.sh",

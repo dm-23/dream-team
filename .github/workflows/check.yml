@@ -3,6 +3,8 @@ on:
   pull_request:
   push:
     branches: [main]
+permissions:
+  contents: read
 jobs:
   check:
     runs-on: ubuntu-latest
@@ -14,9 +16,10 @@ jobs:
         run: |
           set -e
           LINT="$(sed -n 's/^[[:space:]]*"stackNeutralityLint": "\(.*\)",$/\1/p' team-manifest.json | sed 's/\\"/"/g; s/\\\\/\\/g')"
-          if eval "$LINT"; then echo "stack neutrality: hits above"; exit 1; fi
+          [ -n "$LINT" ] || { echo "checks.stackNeutralityLint is missing from team-manifest.json"; exit 1; }
+          status=0; eval "$LINT" || status=$?
+          case "$status" in 1) echo "stack neutrality: clean" ;; 0) echo "stack neutrality: hits above"; exit 1 ;; *) echo "stack neutrality: the check failed with exit code $status"; exit 1 ;; esac
           for c in checks/verify-*.sh; do
             case "$c" in *knowledge-integrity*|*learnings-inbox*|*knowledge-scaffold*) continue;; esac
             echo "== $c"; CI=1 bash "$c"
           done
-          rm -rf /tmp/dt-build && bash copilot/build.sh /tmp/dt-build

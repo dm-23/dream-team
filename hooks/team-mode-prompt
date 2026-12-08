@@ -17,9 +17,10 @@
 #                        the marker is to be deleted, the message is a
 #                        standalone request.
 #   <TEAM-MODE-CLOSED>   the marker names a run whose status.md is closed (its
-#                        first line contains "[DONE" or "Complete —"); the
-#                        message is feedback on that run and the team skill's
-#                        references/follow-up.md says what to do with it.
+#                        first line contains "[DONE]", "[DONE —" or
+#                        "Complete —"); the message is feedback on that run
+#                        and the team skill's references/follow-up.md says
+#                        what to do with it.
 #                        Never on a slash command.
 #   <TEAM-MODE-ACTIVE>   a run is open; the message belongs to it. Never on a
 #                        slash command, which is an explicit instruction.
@@ -33,10 +34,24 @@
 # because the harness runs this hook on every submitted prompt. Exit 0 with no
 # output = nothing to say. The hook must never break a session, so every
 # failure path is silent.
+#
+# GitHub Copilot runs this hook too, on its matching prompt event. The
+# Copilot CLI puts a prompt hook's additionalContext into the model's prompt
+# from 1.0.65 on; an older CLI drops it, and the VS Code Copilot harness is
+# not known to read it, so the session-start hook still announces the run once
+# per session in every Copilot client. Copilot is recognised by the COPILOT_*
+# variables it sets for every plugin hook, and there the context is printed
+# twice, top-level for the CLI and nested as Claude Code reads it. Claude
+# Code gets the nested form alone, exactly as before.
 
 set -uo pipefail
 
-PROJECT_DIR="${CLAUDE_PROJECT_DIR:-$PWD}"
+copilot=0
+if [ -n "${COPILOT_PROJECT_DIR:-}" ] || [ -n "${COPILOT_PLUGIN_ROOT:-}" ]; then
+  copilot=1
+fi
+
+PROJECT_DIR="${CLAUDE_PROJECT_DIR:-${COPILOT_PROJECT_DIR:-$PWD}}"
 TRACKING="${PROJECT_DIR}/.dream-team-tracking"
 MARKER="${TRACKING}/.team-mode"
 LEGACY="${PROJECT_DIR}/.claude-tracking"
@@ -65,7 +80,11 @@ read_field() {
 }
 
 emit() {
-  printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "UserPromptSubmit",\n    "additionalContext": "%s"\n  },\n  "suppressOutput": true\n}\n' "$1"
+  if [ "$copilot" -eq 1 ]; then
+    printf '{"additionalContext":"%s","hookSpecificOutput":{"hookEventName":"UserPromptSubmit","additionalContext":"%s"}}\n' "$1" "$1"
+  else
+    printf '{\n  "hookSpecificOutput": {\n    "hookEventName": "UserPromptSubmit",\n    "additionalContext": "%s"\n  },\n  "suppressOutput": true\n}\n' "$1"
+  fi
 }
 
 # The team root is the directory that holds team-manifest.json: the plugin's
@@ -170,14 +189,30 @@ if [ "$slash" -eq 0 ] && [ -f "$MARKER" ]; then
     if [ ! -f "$status_file" ]; then
       state="missing"
     else
-      # A run is closed when its first line carries [DONE (4.x) or Complete —
-      # (older prose closings); the status.md decides, not the marker's state line.
+      # A run is closed when its first line carries [DONE] (4.x), [DONE — or
+      # Complete — (older prose closings); a bare [DONE inside a word (a link,
+      # a list name) is not one. The status.md decides, not the marker's state line.
       first="$(head -1 "$status_file" 2>/dev/null | tr -d '\r')"
-      if printf '%s' "$first" | grep -qF '[DONE' || printf '%s' "$first" | grep -qF 'Complete —'; then
+      if printf '%s' "$first" | grep -qF '[DONE]' || printf '%s' "$first" | grep -qF '[DONE —' || printf '%s' "$first" | grep -qF 'Complete —'; then
         state="closed"
       fi
     fi
     cid="$(escape_for_json "$context_id")"
+    # The rules for status.md and gates, and the list of files each moment
+    # reads, live in SKILL.md; the model and the handoff limits of every Agent
+    # call live in references/agent-calls.md. A summary of a long session keeps
+    # their paths, and at best the results they gave, but not their text, so
+    # the open and the closed block both name them: a closed run still makes
+    # Agent calls (operations.md hands a read-only row to the ResearcherExplorer;
+    # amendments.md calls the Verifier after the closing question).
+    skill_reread=""
+    if [ -n "$TEAM_ROOT" ] && [ -f "$TEAM_ROOT/skills/team/SKILL.md" ]; then
+      skill_reread=" When this conversation begins with a summary of an earlier part of the session, the skill's text is gone, even if the summary says the skill was loaded and even if you remember its rules: read ${TEAM_ROOT_JSON}/skills/team/SKILL.md in full first, before any other file of the team; invoking the skill loads this same text, so one of the two is enough. It holds the rules for status.md and gates, and names the file each moment reads."
+    fi
+    calls_reread=""
+    if [ -n "$TEAM_ROOT" ] && [ -f "$TEAM_ROOT/skills/team/references/agent-calls.md" ]; then
+      calls_reread=" Every Agent call takes its model and the limits of its handoff from ${TEAM_ROOT_JSON}/skills/team/references/agent-calls.md: when its full text is not in your context, read it before the next Agent call, even if a summary lists the models."
+    fi
     if [ "$state" = "missing" ]; then
       context="${context}<TEAM-MODE-STALE>\n"
       context="${context}The marker .dream-team-tracking/.team-mode names run ${cid}, whose status.md is missing. The run is not open. Delete the marker with the shell command rm -f .dream-team-tracking/.team-mode, say so in one line, and treat the user's message as a standalone request.\n"
@@ -193,7 +228,7 @@ if [ "$slash" -eq 0 ] && [ -f "$MARKER" ]; then
       [ -z "$parent" ] || parent_clause="; parent $(escape_for_json "$parent")"
       context="${context}<TEAM-MODE-CLOSED>\n"
       context="${context}Run ${cid} closed ${closed_on} with result ${result}; ${verify_open} Verify by hand lines open${parent_clause}. The run is not open, but this message arrives in its project right after it: treat it as feedback on that run, not as a standalone request.\n"
-      context="${context}1. If the team skill is not already loaded in this session, invoke it now (Skill tool, name \\\"dream-team:team\\\"). 2. Read .dream-team-tracking/${cid}/status.md and ${TEAM_ROOT_JSON}/skills/team/references/follow-up.md, and follow follow-up.md: it says which messages update the closed run, which open a linked run, which start a new task, and which are not about the run at all. 3. Stay in the orchestrator role. If the marker lacks a state=closed line, rewrite it to the closed form the team skill describes before anything else.\n"
+      context="${context}1. If the full text of the team skill is not in your context (never loaded in this session, or dropped by a summary), invoke it now (Skill tool, name \\\"dream-team:team\\\").${skill_reread}${calls_reread} 2. Read .dream-team-tracking/${cid}/status.md and ${TEAM_ROOT_JSON}/skills/team/references/follow-up.md, and follow follow-up.md: it says which messages update the closed run, which open a linked run, which start a new task, and which are not about the run at all. 3. Stay in the orchestrator role. If the marker lacks a state=closed line, rewrite it to the closed form that ${TEAM_ROOT_JSON}/skills/team/references/closing.md gives before anything else.\n"
       context="${context}Handle directly, without the workflow: a request to stop team mode (delete .dream-team-tracking/.team-mode, confirm in one line), and questions about the run's own status.\n"
       context="${context}</TEAM-MODE-CLOSED>"
     else
@@ -202,7 +237,21 @@ if [ "$slash" -eq 0 ] && [ -f "$MARKER" ]; then
       context="${context}<TEAM-MODE-ACTIVE>\n"
       context="${context}Dream Team mode is ON for this project. Run: ${cid}. Workflow: ${wf}. Last recorded phase: ${ph}.\n"
       context="${context}Treat the user's message as input to that run, not as a standalone request.\n"
-      context="${context}1. If the team skill is not already loaded in this session, invoke it now (Skill tool, name \\\"dream-team:team\\\") and read .dream-team-tracking/${cid}/status.md before answering.\n"
+      # The workflow's steps live in one reference file, whose text a summary
+      # drops just as it drops the skill's, so the open block names it too.
+      reread="$skill_reread"
+      # Only the eight workflow names map to a file; anything else in the marker
+      # (a hand edit, a stray character) names no file and reaches no path.
+      wf_key="$(printf '%s' "$workflow" | tr 'A-Z ' 'a-z_')"
+      case "$wf_key" in
+        analyze|docs|bug_fix|small_change|quick_fix|change_set|full_feature|review_changes) ;;
+        *) wf_key="" ;;
+      esac
+      if [ -n "$TEAM_ROOT" ] && [ -n "$wf_key" ] && [ -f "$TEAM_ROOT/skills/team/references/${wf_key}.md" ]; then
+        reread="${reread} The steps of this workflow are in ${TEAM_ROOT_JSON}/skills/team/references/${wf_key}.md: when its full text is not in your context, read it again before the next step."
+      fi
+      reread="${reread}${calls_reread}"
+      context="${context}1. If the full text of the team skill is not in your context (never loaded in this session, or dropped by a summary), invoke it now (Skill tool, name \\\"dream-team:team\\\") and read .dream-team-tracking/${cid}/status.md before answering.${reread}\n"
       context="${context}2. Continue the existing run from its first unchecked phase. Never restart it and never open a second run in parallel.\n"
       context="${context}3. Stay in the orchestrator role: no production code, no tests, no build or test commands of your own — those belong to the Developer, Tester and Reviewer subagents.\n"
       context="${context}Handle directly, without the workflow: a request to stop or pause team mode (delete .dream-team-tracking/.team-mode, confirm in one line), and questions about the run's own status.\n"

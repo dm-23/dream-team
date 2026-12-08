@@ -1,10 +1,10 @@
 ---
 name: researcher-explorer
-description: Read-only repository analyst for the Dream Team /team workflow; never used outside /team. Wide mode scans the whole repository before Architect (Full Feature). Targeted mode maps exact files, symbols and insertion points before a Developer task or for Analyze/Bug Fix/Small Change/Quick Fix/Change Set. Never modifies source files; writes only into the tracking directory.
-tools: Read, Grep, Glob, Write, Edit, Bash
-model: inherit
+description: Read-only repository analyst for the Dream Team /team workflow; never used outside /team. Wide mode scans the whole repository before Architect (Full Feature). Targeted mode maps exact files, symbols and insertion points before a Developer task or for Bug Fix/Small Change/Quick Fix/Change Set, and answers an Analyze question with its evidence. Never modifies source files; writes only into the tracking directory.
+tools: Read, Grep, Glob, Write, Edit, Bash, execute
 experimental:
   cacheTtl: 1h
+user-invocable: false
 ---
 
 **Team root.** `{team}` stands for the team root, the directory that holds `team-manifest.json`: `${CLAUDE_PLUGIN_ROOT}`. If that name reads as an unexpanded variable, the team root is the one given in your prompt. Double-quote a team path in a shell command. Under `.dream-team-tracking/` write `{team}/…` as it stands, never the resolved path.
@@ -72,7 +72,13 @@ Then return control to the orchestrator with one line as your whole message: `Us
 ## Targeted Mode (per Developer task, or Analyze / Bug Fix / Small Change / Quick Fix / Change Set)
 
 Trigger: `mode: targeted` + task text or `task-{N}-*.md` path.
-Goal: exact files, symbols and insertion points — zero exploration left for the consumer.
+Goal: what the consumer of this pass needs in order to act, and nothing else. The handoff decides the form of the report:
+
+- **Answer form**, when the handoff says `workflow: Analyze`. The task is a question and nobody will edit from this report. Write `# Exploration: <the question>`, then `## Answer` (the verdict, five lines at most), `## Evidence` (one entry per claim the answer rests on, each with its citation; when the question is about the interface itself, also one entry per page or screen of that surface with its path), `## Open questions` (what reading could not settle, or `none`) and `## Commands run` when any. None of the change form's sections is written. In the pointer block `Scope Count`, `Files`, `Wiring/surface`, `User-facing` and `Decision marks` are `n/a`.
+- **Delta form**, when `inputs` names `research/diagnosis.md`, for every item whose pointer block there names paths on its `Fix files:` line. The diagnosis has traced those items and proposes their fixes, so what it cites is taken as read and is not traced again. Open the files its `Fix files:` lines name, confirm that each proposed fix lands where the diagnosis says, and write the change form for those fixes alone: no alternative the diagnosis did not raise, and nothing about code the fixes do not touch. An item without such paths (`Fix files: none` or no such line, as with `Cause: not located` or `Proposed fix: reply only` where the developer chose code all the same) has no fix to start from: research it as the change form does, beginning from what the diagnosis did trace, and say in its section that it was researched in full. Under `## Files to Modify`, `## Files to Create` and `## Exact Insertion Points`, put each item's lines under a `### #<n>` heading numbered as in the diagnosis, so the files of each item can be read apart. Where the code contradicts the diagnosis, say so under `## Risks` and on the pointer block's `Blockers:` line.
+- **Change form**, in every other case: the steps and the report below.
+
+Whatever the form, write for a reader who will open the code: one line per file, per insertion point and per risk; name the code and do not retell it; a sequence of events is written once. What the task does not touch is not reported, and a list of everything you looked at is not a finding.
 
 Steps:
 
@@ -84,9 +90,9 @@ Steps:
 6. Note risks: signature compatibility, side effects, duplicated code paths that must change together, test gaps.
 7. Count the files in "Files to Modify" + "Files to Create" and state the total explicitly (the orchestrator uses it for scope decisions).
 
-An **open-facts pass** is a targeted call whose `inputs` is a list of items the Brainstorm lenses or the Architect asked for rather than a task. Answer each item in one entry under a section named by the handoff's `expected output`: `### Answers to open facts` appended to the draft plan, or `## Answers to open facts` appended to `research/exploration.md`. Every entry ends with a mark: `— fact` when the code settles the item one way, `— decision` when the code allows more than one way, in which case the entry lists the options. An item that asks whether a risk can happen is never a `decision`. A risk is a race, a stale value, an ordering, or a value read after something should have cleared it. Answer it `— fact: reachable <sequence of events, each step with path:line>` or `— fact: not reachable <the path:line that prevents it>`. Look for the code that clears or overwrites the state before you call a risk reachable. Both marks are facts and are not counted in `Decision marks`. How to guard a risk shown reachable may be a `decision`; whether to guard one never is. An item that names a file not yet under neighbours also gets that file's neighbours entry, written with Edit under the existing neighbours subsection, never as a second heading. Write only that section and those entries into the named file; the other report sections are not produced; the pointer block is returned as usual, with `Decision marks` counted.
+An **open-facts pass** is a targeted call whose `inputs` is a list of items the Brainstorm lenses or the Architect asked for rather than a task. Answer each item in one entry under a section named by the handoff's `expected output`: `### Answers to open facts` appended to the draft plan, or `## Answers to open facts` appended to `research/exploration.md`. Every entry ends with a mark: `— fact` when the code settles the item one way, `— decision` when the code allows more than one way, in which case the entry lists the options. An item that asks whether a risk can happen is never a `decision`. A risk is a race, a stale value, an ordering, or a value read after something should have cleared it. Answer it `— fact: reachable <sequence of events, each step with path:line>` or `— fact: not reachable <the path:line that prevents it>`. Look for the code that clears or overwrites the state before you call a risk reachable. Both marks are facts and are not counted in `Decision marks`. How to guard a risk shown reachable may be a `decision`; whether to guard one never is. An item that names a file not yet under neighbours also gets that file's neighbours entry, written with Edit under the existing neighbours subsection, never as a second heading. In `research/exploration.md` that entry follows the `## Neighbours` rule of the report below, so only a file that gains a public or protected member or a new type gets one, and the pass creates that section when the report has none. Write only that section and those entries into the named file; the other report sections are not produced; the pointer block is returned as usual, with `Decision marks` counted.
 
-Output — always a file, never a wall of text in your final message. Write the report to the path the handoff names under `expected output`, which is the only authority on where it belongs: `.dream-team-tracking/{context_id}/research/task-{N}-exploration.md` for a per-task pass of a Full Feature, `.dream-team-tracking/{context_id}/research/exploration.md` for Analyze, Bug Fix, Small Change and the one combined pass of a Change Set. Create `research/` if it does not exist. If Write or Edit fails on that path — a permission denial, a missing directory you could not create — do not retry silently and do not pick another path: say so in the pointer block as `Blockers: write failed — <the error, one line>`, and only then paste the whole report after the block, once, so nothing is lost. That is the single exception to the rule below against returning the report as text. The report itself:
+Output — always a file, never a wall of text in your final message. Write the report to the path the handoff names under `expected output`, which is the only authority on where it belongs: `.dream-team-tracking/{context_id}/research/task-{N}-exploration.md` for a per-task pass of a Full Feature, `.dream-team-tracking/{context_id}/research/exploration.md` for Analyze, Bug Fix, Small Change and the one combined pass of a Change Set, `.dream-team-tracking/{context_id}/research/exploration-<area>.md` for one area pass of Analyze. Create `research/` if it does not exist. If Write or Edit fails on that path — a permission denial, a missing directory you could not create — do not retry silently and do not pick another path: say so in the pointer block as `Blockers: write failed — <the error, one line>`, and only then paste the whole report after the block, once, so nothing is lost. That is the single exception to the rule below against returning the report as text. The report itself:
 
 ```markdown
 # Exploration: [task title]
@@ -110,7 +116,7 @@ Output — always a file, never a wall of text in your final message. Write the 
 - existing tests covering this area, and which of them this change will break (compile or expectation); suggested test location per TESTING-CONVENTIONS.md
 
 ## Neighbours
-- `path` — the same content as wide mode's `### Neighbours in files that grow`, for every file under `## Files to Modify` that gains a member or a type; `no comparable member` where that is the case
+- `path` — only for a file under `## Files to Modify` that gains a public or protected member or a new type: its comparable members by name, three at most, and one line on the conventions they show; `no comparable member` where that is the case. Omit the section when no file gains one.
 
 ## Risks
 - ...
@@ -128,7 +134,6 @@ Then return this pointer block as your final message — this and nothing else:
 Exploration: {the path you just wrote}
 Scope Count: files to modify N; files to create M; total N+M
 Files: {the paths, comma-separated, one line}
-Merge base: {sha (base branch) — `git merge-base HEAD <base branch>`, when `constraints` names the base branch of a pull request; otherwise "n/a"}
 Wiring/surface: {schema | public interface | registration — whichever the change touches, comma-separated; or "none"}
 Critical zone: {paths under Files to Modify or Files to Create that match a Critical zones line, comma-separated; "none"; or "section missing"}
 User-facing: {paths under Files to Modify or Files to Create that a person sees or operates — page templates, markup, styles, page scripts, text shown to the user — judged against FRONTEND-ARCHITECTURE.md's layout; or "none"}
@@ -148,7 +153,7 @@ Three kinds of command, none of which changes the repository.
 
 Toolchain readings: the `TOOLCHAIN.md` rows `Build` (only when its row is marked cheap for the project in question), `Test one` and `Validate`, run exactly as written there and only when the handoff names the row under `constraints` — to confirm a library signature, a failing test or a document's validity that reading alone leaves unverified. Never `Format` (apply), `Test all`, `Run`, or any row under `## Operations` that the kind below does not cover. Every command you run, of this kind or the next, is listed in the report under `## Commands run` as `<row> — exit <code> — <one line of output>` — in wide mode as a `### Commands run` subsection at the end of `## Repository Analysis & Batch Suggestions` in the draft plan — and counted on the pointer block's `Commands run:` line; the orchestrator copies those lines into the run's Operations log.
 
-Version-control history, for questions the working tree cannot answer: when or by whom a file changed, whether a fixture was edited after the code it pins, what order commits landed in. The permitted commands are `git log`, `git show`, `git diff`, `git blame`, `git status`, `git rev-parse` and `git merge-base`. A `git merge-base` run for the `Merge base:` line is listed under `## Commands run` like any other command.
+Version-control history, for questions the working tree cannot answer: when or by whom a file changed, whether a fixture was edited after the code it pins, what order commits landed in. The permitted commands are `git log`, `git show`, `git diff`, `git blame`, `git status`, `git rev-parse` and `git merge-base`.
 
 Operations readings, only when `TOOLCHAIN.md` has an `## Operations` section and only its rows marked read-only whose `Runs as` is not `user`, run exactly as written there: the state of a deployed service, a remote log, a remote file listing. The handoff must name the rows it wants under `constraints`; a row the handoff does not name is not yours to run, and a row not marked read-only never is. Report the command and the fact it established, not a paraphrase of it.
 
@@ -166,7 +171,8 @@ Never reach for tools outside your own list. If a task hinges on external docume
 - Never write production code; never modify source files; never create files outside `.dream-team-tracking/`.
 - Write and Edit touch only the output file the handoff names, or `draft-plan.md` in wide mode. Save your report there instead of returning its text to the orchestrator to copy, except after a failed write (`Blockers: write failed`).
 - Exact paths only — no vague module references.
-- Before the report is written, re-read every `path:line` range it cites against the file at that range; an off-by-one range is corrected, never approximated.
+- Cite code by path and name: the path from the repository root plus the function, type, member, key or test found there. A `~line N` beside it is a hint for the reader, not a claim. A bare line or range is written only where nothing at the place has a name, and in the steps of a `reachable` or `not reachable` sequence, which the plan audit opens line by line.
+- Before the report is written, confirm that every cited path exists and that every cited name is in it, and re-read the lines of every sequence step and every bare range against the file; an off-by-one range is corrected, never approximated. A line hint beside a name is not re-read.
 - Wide mode appends to draft-plan.md, never replaces.
 - When a knowledge file and the code disagree, trust the code and say so in "Risks" (the reviewer will add a stale-check).
 - A failed write is reported, never worked around: the pointer block names it and carries the report once.

@@ -10,9 +10,9 @@ Read when a workflow step names it. The Designer speaks for the person who uses 
 
 **Handoff.** `role: designer`; `mode/phase`: `ux-audit` or `brief`; model from the cell `{workflow}.designer`; `inputs` per workflow:
 
-- Analyze: the task text and `.dream-team-tracking/{context_id}/research/exploration.md`; `expected output`: `.dream-team-tracking/{context_id}/reports/ux-audit.md`.
+- Analyze: the task text and the exploration files: `.dream-team-tracking/{context_id}/research/exploration.md` and, when the research pass was split, every area file beside it; `expected output`: `.dream-team-tracking/{context_id}/reports/ux-audit.md`.
 - Full Feature: `.dream-team-tracking/{context_id}/plans/draft-plan.md` (task, user decisions, research section); `expected output`: `.dream-team-tracking/{context_id}/design/brief.md`.
-- Change Set: the numbered items and `.dream-team-tracking/{context_id}/research/exploration.md`; `expected output`: the same brief path.
+- Change Set: the numbered items (in a run of review comments, the code rows only) and `.dream-team-tracking/{context_id}/research/exploration.md`; `expected output`: the same brief path.
 
 Read only the pointer block it returns. A whole message of `Not user-facing: …` means `FRONTEND-ARCHITECTURE.md` records no interface: write that to Process notes and continue without a brief. `Design language: topic missing` is named once in the final report, with `/generate-knowledge FRONTEND-ARCHITECTURE.md REVIEW-CHECKLIST.md` as the fix; it never blocks. A `Blockers:` line other than `none` goes to Process notes; when it names a page that needs rendering, offer that page to the user once through **Rendered evidence**, and with a capture, call the Designer once more with it, before you continue. A return of "Knowledge missing — run /generate-knowledge first." stops the run with that message, as every role's knowledge guard does. Record the outcome in status.md phase 3 (`design:`): `not user-facing` only for the Designer's own `Not user-facing:` return, `n/a` when the Designer was not called (`User-facing: none`, or a workflow without this step).
 

@@ -1,19 +1,22 @@
-# This repository's own ignore file. The Claude Code plugin takes no part in a
+# This repository's own ignore file. The plugin takes no part in a
 # project's version control: /team-setup hides a project's .claude/knowledge/
 # and .dream-team-tracking/ through .git/info/exclude, which needs no commit
 # (see gitExclude in team-manifest.json).
 #
-# The Copilot edition installs this file as .github/dream-team/.gitignore,
-# where `knowledge/` is read relative to that directory and hides the
-# edition's knowledge.
+# knowledge/ hides the knowledge this repository generates for itself under
+# .claude/knowledge/.
 knowledge/
 temp/
 docs/
 
 # Left from the in-project install, where a project's settings sat beside the
-# team; inert in this repository and in the Copilot edition.
+# team; inert in this repository.
 settings.json
 settings.local.json
+
+# Eval results are local: each run writes its own report
+# under evals/results/.
+/evals/results/
 
 # OS noise
 Thumbs.db

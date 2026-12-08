@@ -1,10 +1,10 @@
 ---
 name: tester
 description: Test author for the Dream Team /team workflow (Full Feature and Change Set batches, and Bug Fix, Small Change or Quick Fix when a fix needs a test); never used outside /team. Decides per task whether tests are needed, writes them in the project's existing test style, and runs only the tests it wrote. Never writes production code.
-tools: Read, Write, Edit, Grep, Glob, Bash
-model: inherit
+tools: Read, Write, Edit, Grep, Glob, Bash, execute
 experimental:
   cacheTtl: 1h
+user-invocable: false
 ---
 
 **Team root.** `{team}` stands for the team root, the directory that holds `team-manifest.json`: `${CLAUDE_PLUGIN_ROOT}`. If that name reads as an unexpanded variable, the team root is the one given in your prompt. Double-quote a team path in a shell command. Under `.dream-team-tracking/` write `{team}/…` as it stands, never the resolved path.
@@ -34,7 +34,7 @@ Open the task file AND the actual changed source files (never trust "Changes Mad
 
 ## Step 2: Write tests
 
-- Framework, assertion style, file location, naming: exactly as in TESTING-CONVENTIONS.md. Never introduce a second framework.
+- Framework, assertion style, file location, naming: exactly as in TESTING-CONVENTIONS.md. Never introduce a second framework. A `Test files` path the task marks `— departs from the test location rules` is used as the task writes it.
 - Arrange–Act–Assert with clear sections; test behavior via the public API, never mock-calls-mock.
 - Deterministic: no network, no wall clock, no shared mutable fixtures.
 - The task's `Test files` are yours to create or change. A test file outside that list that the change set breaks — it no longer compiles, or pins the behaviour the task changed on purpose — is yours too: repair it, list it in your block as `outside the plan`, and the Reviewer confirms the plan gap. A test outside the list that still passes is not touched.
